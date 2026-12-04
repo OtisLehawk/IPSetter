@@ -50,8 +50,8 @@ namespace IPSetter
         public StatsForm()
         {
             SuspendLayout();
+            Theme.Apply(this);
             Text = "Stats";
-            Font = SystemFonts.MessageBoxFont;
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -67,7 +67,7 @@ namespace IPSetter
             {
                 Text = "Stats For Nerds!",
                 Font = new Font(Font.FontFamily, 16F, FontStyle.Bold),
-                ForeColor = Color.Green,
+                ForeColor = Theme.Green,
                 AutoSize = true,
                 Anchor = AnchorStyles.None,
                 Margin = new Padding(3, 3, 3, 12)
@@ -75,17 +75,17 @@ namespace IPSetter
             table.Controls.Add(timesUsed);
             table.Controls.Add(keystrokes);
 
-            Button reset = new Button { Text = "Reset Counters", AutoSize = true };
+            Button reset = Theme.Button("Reset Counters", Theme.Red);
             reset.Click += delegate
             {
-                if (MessageBox.Show(this, "Are you sure you want to reset the counters?", "Reset Counters",
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                if (DarkDialog.ConfirmReset(this))
                 {
                     Stats.Reset();
                     ShowCounts();
                 }
             };
-            Button close = new Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.Cancel };
+            Button close = Theme.Button("Close", Theme.Blue);
+            close.DialogResult = DialogResult.Cancel;
             CancelButton = close;
 
             FlowLayoutPanel buttons = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.None, Margin = new Padding(0, 12, 0, 0) };
