@@ -28,29 +28,28 @@ namespace IPSetter
         private const int FirstPrefixLength = 30; // prefix of SubnetMasks[0]
         private const int DefaultSubnetIndex = 6; // /24
 
-        private readonly ComboBox interfaceBox = NewDropDown(260);
-        private readonly ComboBox presetBox = NewDropDown(180);
-        private readonly ComboBox subnetBox = NewDropDown(180);
-        private readonly CheckBox dhcpBox = new CheckBox { Text = "DHCP", AutoSize = true, Anchor = AnchorStyles.Left };
-        private readonly TextBox ipBox = new TextBox { Width = 180, MaxLength = 15 };
-        private readonly TextBox gatewayBox = new TextBox { Width = 50, MaxLength = 3, Text = "1" };
-        private readonly Label ipError = new Label { Text = "Invalid IP Address", ForeColor = Color.Red, AutoSize = true, Anchor = AnchorStyles.Left, Visible = false };
-        private readonly Label currentIpLabel = new Label { AutoSize = true, Anchor = AnchorStyles.None };
+        private readonly ComboBox interfaceBox = new DarkComboBox { Width = 240 };
+        private readonly ComboBox presetBox = new DarkComboBox { Width = 180 };
+        private readonly ComboBox subnetBox = new DarkComboBox { Width = 180 };
+        private readonly CheckBox dhcpBox = new CheckBox { Text = "DHCP", AutoSize = true, Anchor = AnchorStyles.None };
+        private readonly TextBox ipBox = new TextBox { Width = 150, MaxLength = 15, Anchor = AnchorStyles.None, BorderStyle = BorderStyle.FixedSingle, BackColor = Theme.Field, ForeColor = Theme.Text };
+        private readonly TextBox gatewayBox = new TextBox { Width = 40, MaxLength = 3, Text = "1", Anchor = AnchorStyles.None, BorderStyle = BorderStyle.FixedSingle, BackColor = Theme.Field, ForeColor = Theme.Text };
+        private readonly Label ipError = new Label { Text = "Invalid IP Address", ForeColor = Color.Tomato, AutoSize = true, Anchor = AnchorStyles.None, Visible = false };
+        private readonly Label currentIpLabel = new Label { AutoSize = true, Anchor = AnchorStyles.None, Margin = new Padding(0, 8, 0, 8) };
         private readonly ToolTip toolTip = new ToolTip();
         private readonly Timer currentIpTimer = new Timer { Interval = 1000 };
 
         public MainForm()
         {
             SuspendLayout();
-            Text = "IPSetter";
-            Font = SystemFonts.MessageBoxFont;
+            Theme.Apply(this);
+            Text = "Lehawk's IPSetter";
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
+            ClientSize = new Size(560, 340);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            AutoSize = true;
-            AutoSizeMode = AutoSizeMode.GrowAndShrink;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
             presetBox.Items.AddRange(PresetIPs);
@@ -59,39 +58,43 @@ namespace IPSetter
                 subnetBox.Items.Add("/" + (FirstPrefixLength - i) + ", " + SubnetMasks[i]);
             subnetBox.SelectedIndex = DefaultSubnetIndex;
 
-            TableLayoutPanel table = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Padding = new Padding(16) };
+            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, Height = 300, ColumnCount = 1, Padding = new Padding(0, 20, 0, 0) };
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
 
-            Button refresh = new Button { Text = "Refresh", AutoSize = true };
+            Button refresh = Theme.Button("Refresh", Theme.Control);
+            refresh.AutoSize = false;
+            refresh.MinimumSize = Size.Empty;
+            refresh.Size = new Size(75, 23);
             refresh.Click += delegate { RefreshInterfaces(); };
-            AddRow(table, "Interface:", Row(interfaceBox, refresh));
-            AddRow(table, "Preset IPs:", Row(presetBox));
-            AddRow(table, "IP Address:", Row(ipBox, dhcpBox, ipError));
-            AddRow(table, "Subnet:", Row(subnetBox));
-            AddRow(table, "Gateway (last octet):", Row(gatewayBox));
-
+            table.Controls.Add(Row(Caption("Select Interface"), interfaceBox, refresh));
+            table.Controls.Add(Row(Caption("Preset IPs"), presetBox));
+            table.Controls.Add(Row(dhcpBox, ipBox, ipError));
+            table.Controls.Add(Row(Caption("Subnet"), subnetBox));
+            table.Controls.Add(Row(Caption("Gateway:"), gatewayBox));
             table.Controls.Add(currentIpLabel);
-            table.SetColumnSpan(currentIpLabel, 2);
 
-            Button cancel = new Button { Text = "Cancel", AutoSize = true };
+            Button cancel = Theme.Button("Cancel", Theme.Control);
             cancel.Click += delegate { Close(); };
-            Button apply = new Button { Text = "Apply", AutoSize = true };
+            Button apply = Theme.Button("Apply", Theme.Blue);
             apply.Click += delegate { Apply(); };
             AcceptButton = apply;
             CancelButton = cancel;
-            FlowLayoutPanel buttons = Row(cancel, apply);
-            buttons.Anchor = AnchorStyles.None;
-            table.Controls.Add(buttons);
-            table.SetColumnSpan(buttons, 2);
+            table.Controls.Add(Row(cancel, apply));
 
             FlowLayoutPanel shortcuts = Row(
-                Shortcut("Network Settings", "Open Network Settings", delegate { Launch("ms-settings:network", ""); }),
-                Shortcut("Ping Google", "Open a terminal and ping Google", delegate { Launch(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/k ping -t 8.8.8.8"); }),
-                Shortcut("Stats", "Stats For Nerds", delegate { using (StatsForm stats = new StatsForm()) stats.ShowDialog(this); }));
-            shortcuts.Anchor = AnchorStyles.Right;
-            table.Controls.Add(shortcuts);
-            table.SetColumnSpan(shortcuts, 2);
+                Shortcut(Icons.Gear, "Open Network Settings", delegate { Launch("ms-settings:network", ""); }),
+                Shortcut(Icons.Globe, "Open a terminal and ping Google", delegate { Launch(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/k ping -t 8.8.8.8"); }),
+                Shortcut(Icons.Engine, "Stats For Nerds", delegate { using (StatsForm stats = new StatsForm()) stats.ShowDialog(this); }));
+            shortcuts.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            shortcuts.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            shortcuts.Margin = new Padding(0);
 
             Controls.Add(table);
+            Controls.Add(shortcuts);
+            shortcuts.Location = new Point(ClientSize.Width - shortcuts.PreferredSize.Width - 10, ClientSize.Height - shortcuts.PreferredSize.Height - 8);
+
+            Theme.Placeholder(ipBox, "Enter IP Address");
+            ActiveControl = ipBox;
 
             presetBox.SelectedIndexChanged += delegate { ipBox.Text = (string)presetBox.SelectedItem; };
             ipBox.TextChanged += delegate { ipError.Visible = ipBox.Text.Length > 0 && !NetworkConfig.IsValidIPv4(ipBox.Text); };
@@ -107,27 +110,22 @@ namespace IPSetter
             ResumeLayout(true);
         }
 
-        private static ComboBox NewDropDown(int width)
-        {
-            return new ComboBox { Width = width, DropDownStyle = ComboBoxStyle.DropDownList };
-        }
-
+        // A horizontal group of controls, centred in the window.
         private static FlowLayoutPanel Row(params Control[] controls)
         {
-            FlowLayoutPanel panel = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 4) };
+            FlowLayoutPanel panel = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.None, Margin = new Padding(0, 5, 0, 5) };
             panel.Controls.AddRange(controls);
             return panel;
         }
 
-        private static void AddRow(TableLayoutPanel table, string caption, Control content)
+        private static Label Caption(string text)
         {
-            table.Controls.Add(new Label { Text = caption, AutoSize = true, Anchor = AnchorStyles.Right });
-            table.Controls.Add(content);
+            return new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.None, MinimumSize = new Size(0, 23), TextAlign = ContentAlignment.MiddleCenter };
         }
 
-        private Button Shortcut(string text, string help, EventHandler onClick)
+        private IconButton Shortcut(Icons icon, string help, EventHandler onClick)
         {
-            Button button = new Button { Text = text, AutoSize = true };
+            IconButton button = new IconButton(icon, help);
             button.Click += onClick;
             toolTip.SetToolTip(button, help);
             return button;
@@ -213,7 +211,7 @@ namespace IPSetter
 
         private void ShowError(string message)
         {
-            MessageBox.Show(this, message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            DarkDialog.Error(this, message);
         }
 
         protected override void Dispose(bool disposing)

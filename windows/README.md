@@ -12,6 +12,7 @@ Run `bin\IPSetter.exe` and accept the administrator prompt (Windows requires it 
 
 ## Differences from the macOS app
 
+- Always dark themed.
 - Uses `netsh` in place of `networksetup`.
 - Errors from `netsh` are shown in a dialog, and only successful static changes count toward the stats.
 - A blank gateway field sets no gateway.
