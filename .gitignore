@@ -1,0 +1,11 @@
+# macOS junk
+._*
+.DS_Store
+
+# Personal Xcode settings
+xcuserdata/
+
+# Built apps are published under Releases
+build/
+*.app/
+IPSetter-macOS.zip
