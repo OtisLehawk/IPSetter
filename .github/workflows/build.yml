@@ -1,0 +1,62 @@
+# Builds both apps. Pushing a version tag (v1.0, v1.1, ...) also publishes them under Releases.
+# It can be run by hand from the Actions tab to check that everything compiles.
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: cmd
+        run: windows\build.cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: windows/bin/IPSetter.exe
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        # Signed "to run locally" only. The project's entitlements need a paid certificate, so they are left out.
+        run: |
+          xcodebuild -project IPSetter.xcodeproj -target IPSetter -configuration Release \
+            SYMROOT="$PWD/build" ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM="" \
+            CODE_SIGN_ENTITLEMENTS="" ENABLE_HARDENED_RUNTIME=NO
+          ditto -c -k --keepParent build/Release/IPSetter.app IPSetter-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: IPSetter-macOS.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # The release already exists if it was created on the website.
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" IPSetter.exe IPSetter-macOS.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" IPSetter.exe IPSetter-macOS.zip --title "IPSetter $GITHUB_REF_NAME" --generate-notes
+          fi

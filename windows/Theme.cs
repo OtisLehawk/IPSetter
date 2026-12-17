@@ -104,9 +104,15 @@ namespace IPSetter
             bool highlighted = (e.State & DrawItemState.Selected) != 0;
             using (SolidBrush brush = new SolidBrush(highlighted ? Theme.Blue : Theme.Control))
                 e.Graphics.FillRectangle(brush, e.Bounds);
-            if (e.Index >= 0)
-                TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, e.Bounds, Theme.Text,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+            if (e.Index >= 0) DrawContent(e.Graphics, e.Bounds, e.Index, true);
+        }
+
+        // Draws one entry, either in the open list or in the closed box.
+        protected virtual void DrawContent(Graphics g, Rectangle area, int index, bool inList)
+        {
+            if (index < 0) return;
+            TextRenderer.DrawText(g, GetItemText(Items[index]), Font, area, Enabled ? Theme.Text : Theme.DimText,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
         }
 
         // The closed box is painted over, because Windows draws its border and arrow button light.
@@ -127,9 +133,7 @@ namespace IPSetter
             using (Pen pen = new Pen(Focused ? Theme.Blue : Theme.Border))
                 g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
 
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(4, 0, Width - Height - 4, Height),
-                Enabled ? Theme.Text : Theme.DimText,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            DrawContent(g, new Rectangle(2, 0, Width - Height - 2, Height), SelectedIndex, false);
 
             float x = Width - Height / 2f, y = Height / 2f, s = Height / 7f;
             g.SmoothingMode = SmoothingMode.AntiAlias;

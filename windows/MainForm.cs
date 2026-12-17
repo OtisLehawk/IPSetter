@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace IPSetter
@@ -28,7 +30,9 @@ namespace IPSetter
         private const int FirstPrefixLength = 30; // prefix of SubnetMasks[0]
         private const int DefaultSubnetIndex = 6; // /24
 
-        private readonly ComboBox interfaceBox = new DarkComboBox { Width = 240 };
+        private readonly ComboBox interfaceBox = new InterfaceBox { Width = 270, DropDownWidth = 480 };
+        private readonly PingPanel pingPanel = new PingPanel();
+        private string adapterSnapshot = ""; // to notice adapters connecting and disconnecting
         private readonly ComboBox presetBox = new DarkComboBox { Width = 180 };
         private readonly ComboBox subnetBox = new DarkComboBox { Width = 180 };
         private readonly CheckBox dhcpBox = new CheckBox { Text = "DHCP", AutoSize = true, Anchor = AnchorStyles.None };
@@ -39,6 +43,20 @@ namespace IPSetter
         private readonly ToolTip toolTip = new ToolTip();
         private readonly Timer currentIpTimer = new Timer { Interval = 1000 };
 
+        // Sizes at 100% display scale. The scanner tab gets a larger, resizable window.
+        private static readonly Size SetterDesignSize = new Size(560, 375);
+        private const int TabStripHeight = 34;
+
+        private readonly Panel setterPage = new Panel { Dock = DockStyle.Fill };
+        private readonly ScannerPage scannerPage = new ScannerPage(new CommentStore(CommentStore.DefaultPath)) { Dock = DockStyle.Fill, Visible = false };
+        private readonly Button setterTab = Theme.Button("IP Setter", Theme.Blue);
+        private readonly Button scannerTab = Theme.Button("IP Scanner", Theme.Control);
+        private readonly Button applyButton = Theme.Button("Apply", Theme.Blue);
+        private readonly Button cancelButton = Theme.Button("Cancel", Theme.Control);
+        private bool onScanner;
+        private Size setterSize;
+        private Size scannerSize = Size.Empty; // remembers how the user sized it
+
         public MainForm()
         {
             SuspendLayout();
@@ -46,7 +64,7 @@ namespace IPSetter
             Text = "Lehawk's IPSetter";
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(560, 340);
+            ClientSize = new Size(SetterDesignSize.Width, SetterDesignSize.Height + TabStripHeight);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -58,7 +76,7 @@ namespace IPSetter
                 subnetBox.Items.Add("/" + (FirstPrefixLength - i) + ", " + SubnetMasks[i]);
             subnetBox.SelectedIndex = DefaultSubnetIndex;
 
-            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, Height = 300, ColumnCount = 1, Padding = new Padding(0, 20, 0, 0) };
+            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, Height = 335, ColumnCount = 1, Padding = new Padding(0, 20, 0, 0) };
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
 
             Button refresh = Theme.Button("Refresh", Theme.Control);
@@ -73,13 +91,15 @@ namespace IPSetter
             table.Controls.Add(Row(Caption("Gateway:"), gatewayBox));
             table.Controls.Add(currentIpLabel);
 
-            Button cancel = Theme.Button("Cancel", Theme.Control);
-            cancel.Click += delegate { Close(); };
-            Button apply = Theme.Button("Apply", Theme.Blue);
-            apply.Click += delegate { Apply(); };
-            AcceptButton = apply;
-            CancelButton = cancel;
-            table.Controls.Add(Row(cancel, apply));
+            cancelButton.Click += delegate { Close(); };
+            applyButton.Click += delegate { Apply(); };
+            AcceptButton = applyButton;
+            CancelButton = cancelButton;
+            table.Controls.Add(Row(cancelButton, applyButton));
+
+            // Pinging is optional, so it sits apart below a divider.
+            table.Controls.Add(new Panel { Size = new Size(400, 1), BackColor = Theme.Border, Anchor = AnchorStyles.None, Margin = new Padding(0, 8, 0, 8) });
+            table.Controls.Add(pingPanel);
 
             FlowLayoutPanel shortcuts = Row(
                 Shortcut(Icons.Gear, "Open Network Settings", delegate { Launch("ms-settings:network", ""); }),
@@ -89,9 +109,22 @@ namespace IPSetter
             shortcuts.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             shortcuts.Margin = new Padding(0);
 
-            Controls.Add(table);
-            Controls.Add(shortcuts);
-            shortcuts.Location = new Point(ClientSize.Width - shortcuts.PreferredSize.Width - 10, ClientSize.Height - shortcuts.PreferredSize.Height - 8);
+            setterPage.Controls.Add(table);
+            setterPage.Controls.Add(shortcuts);
+            shortcuts.Location = new Point(SetterDesignSize.Width - shortcuts.PreferredSize.Width - 10, SetterDesignSize.Height - shortcuts.PreferredSize.Height - 8);
+
+            TableLayoutPanel tabs = new TableLayoutPanel { Dock = DockStyle.Top, Height = TabStripHeight, ColumnCount = 1 };
+            tabs.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            setterTab.Margin = new Padding(0);
+            scannerTab.Margin = new Padding(1, 0, 0, 0);
+            setterTab.Click += delegate { ShowTab(false); };
+            scannerTab.Click += delegate { ShowTab(true); };
+            tabs.Controls.Add(Row(setterTab, scannerTab));
+
+            // Docked controls are laid out last-added first, so the tab strip goes in last.
+            Controls.Add(scannerPage);
+            Controls.Add(setterPage);
+            Controls.Add(tabs);
 
             Theme.Placeholder(ipBox, "Enter IP Address");
             ActiveControl = ipBox;
@@ -103,11 +136,62 @@ namespace IPSetter
             interfaceBox.SelectedIndexChanged += delegate { UpdateCurrentIp(); };
 
             // Windows can take several seconds to apply a new address, so keep the label live.
-            currentIpTimer.Tick += delegate { UpdateCurrentIp(); };
+            currentIpTimer.Tick += delegate
+            {
+                RefreshIfAdaptersChanged();
+                UpdateCurrentIp();
+                pingPanel.SetGateway(GatewayToPing());
+            };
             currentIpTimer.Start();
 
             RefreshInterfaces();
             ResumeLayout(true);
+        }
+
+        private void ShowTab(bool scanner)
+        {
+            if (scanner == onScanner) return;
+            onScanner = scanner;
+            Point centre = new Point(Left + Width / 2, Top + Height / 2);
+
+            SuspendLayout();
+            setterTab.BackColor = scanner ? Theme.Control : Theme.Blue;
+            scannerTab.BackColor = scanner ? Theme.Blue : Theme.Control;
+            setterPage.Visible = !scanner;
+            scannerPage.Visible = scanner;
+
+            if (scanner)
+            {
+                setterSize = ClientSize;
+                float scale = setterSize.Width / (float)SetterDesignSize.Width;
+                FormBorderStyle = FormBorderStyle.Sizable;
+                MaximizeBox = true;
+                ClientSize = scannerSize.IsEmpty ? new Size((int)(1040 * scale), (int)(660 * scale)) : scannerSize;
+                MinimumSize = new Size((int)(860 * scale), (int)(500 * scale));
+                AcceptButton = scannerPage.ScanButton; // Enter must not apply IP settings from here
+                CancelButton = null;
+            }
+            else
+            {
+                if (WindowState == FormWindowState.Maximized) WindowState = FormWindowState.Normal;
+                scannerSize = ClientSize;
+                MinimumSize = Size.Empty;
+                FormBorderStyle = FormBorderStyle.FixedSingle;
+                MaximizeBox = false;
+                ClientSize = setterSize;
+                AcceptButton = applyButton;
+                CancelButton = cancelButton;
+            }
+            ResumeLayout(true);
+
+            // Grow and shrink around the same spot, without leaving the screen.
+            if (WindowState == FormWindowState.Normal)
+            {
+                Rectangle area = Screen.FromPoint(centre).WorkingArea;
+                Left = Math.Max(area.Left, Math.Min(centre.X - Width / 2, area.Right - Width));
+                Top = Math.Max(area.Top, Math.Min(centre.Y - Height / 2, area.Bottom - Height));
+            }
+            if (scanner) scannerPage.Activate(SelectedInterface());
         }
 
         // A horizontal group of controls, centred in the window.
@@ -133,18 +217,48 @@ namespace IPSetter
 
         private void RefreshInterfaces()
         {
-            string selected = interfaceBox.SelectedItem as string;
+            ShowInterfaces(NetworkConfig.ListInterfaces());
+        }
+
+        private void RefreshIfAdaptersChanged()
+        {
+            // Rebuilding the list while it is open would snap it shut.
+            if (interfaceBox.DroppedDown) return;
+            List<Adapter> adapters = NetworkConfig.ListInterfaces();
+            if (Snapshot(adapters) != adapterSnapshot) ShowInterfaces(adapters);
+        }
+
+        private static string Snapshot(List<Adapter> adapters)
+        {
+            return string.Join("|", adapters.Select(a => a.Name + " " + a.Address + " " + a.Connected).ToArray());
+        }
+
+        private void ShowInterfaces(List<Adapter> adapters)
+        {
+            string selected = SelectedInterface();
+            adapterSnapshot = Snapshot(adapters);
+            interfaceBox.BeginUpdate();
             interfaceBox.Items.Clear();
             interfaceBox.Items.Add("Select an Interface");
-            interfaceBox.Items.AddRange(NetworkConfig.ListInterfaces().ToArray());
-            int index = selected == null ? -1 : interfaceBox.Items.IndexOf(selected);
-            interfaceBox.SelectedIndex = Math.Max(index, 0);
+            interfaceBox.Items.AddRange(adapters.ToArray());
+            interfaceBox.SelectedIndex = 1 + adapters.FindIndex(a => a.Name == selected); // 0 if it has gone
+            interfaceBox.EndUpdate();
+            interfaceBox.Invalidate();
+        }
+
+        // The gateway about to be applied; with DHCP or no address typed, the adapter's current one.
+        private string GatewayToPing()
+        {
+            string ip = ipBox.Text.Trim();
+            if (!dhcpBox.Checked && NetworkConfig.IsValidIPv4(ip)) return NetworkConfig.BuildGateway(ip, gatewayBox.Text);
+            string name = SelectedInterface();
+            return name == null ? "" : NetworkConfig.GetGateway(name);
         }
 
         // Index 0 is the "Select an Interface" placeholder.
         private string SelectedInterface()
         {
-            return interfaceBox.SelectedIndex > 0 ? (string)interfaceBox.SelectedItem : null;
+            return interfaceBox.SelectedIndex > 0 ? interfaceBox.SelectedItem.ToString() : null;
         }
 
         private void UpdateCurrentIp()

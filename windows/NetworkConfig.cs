@@ -11,14 +11,38 @@ namespace IPSetter
     // Everything that reads or changes the network. Replaces the macOS "networksetup" calls with netsh.
     public static class NetworkConfig
     {
-        public static List<string> ListInterfaces()
+        // Connected adapters first.
+        public static List<Adapter> ListInterfaces()
         {
             return NetworkInterface.GetAllNetworkInterfaces()
                 .Where(n => n.NetworkInterfaceType != NetworkInterfaceType.Loopback
                          && n.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
-                .Select(n => n.Name)
-                .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
+                .Select(n => new Adapter
+                {
+                    Name = n.Name,
+                    Description = n.Description,
+                    Connected = n.OperationalStatus == OperationalStatus.Up,
+                    Address = n.OperationalStatus != OperationalStatus.Up ? "" : n.GetIPProperties().UnicastAddresses
+                        .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
+                        .Select(a => a.Address.ToString())
+                        .FirstOrDefault() ?? ""
+                })
+                .OrderByDescending(a => a.Connected)
+                .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
+        }
+
+        // The gateway Windows is using on this adapter right now, or "".
+        public static string GetGateway(string interfaceName)
+        {
+            NetworkInterface nic = NetworkInterface.GetAllNetworkInterfaces()
+                .FirstOrDefault(n => n.Name == interfaceName);
+            if (nic == null || nic.OperationalStatus != OperationalStatus.Up) return "";
+
+            return nic.GetIPProperties().GatewayAddresses
+                .Where(g => g.Address.AddressFamily == AddressFamily.InterNetwork)
+                .Select(g => g.Address.ToString())
+                .FirstOrDefault(a => a != "0.0.0.0") ?? "";
         }
 
         public static string GetCurrentIPv4(string interfaceName)
@@ -32,6 +56,48 @@ namespace IPSetter
                 .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
                 .Select(a => a.Address.ToString())
                 .ToArray());
+        }
+
+        // This PC's own IPv4 addresses and their MACs, which nmap does not report.
+        public static Dictionary<string, string> LocalAddresses()
+        {
+            Dictionary<string, string> addresses = new Dictionary<string, string>();
+            foreach (NetworkInterface nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                string mac = string.Join(":", nic.GetPhysicalAddress().GetAddressBytes().Select(b => b.ToString("X2")).ToArray());
+                foreach (UnicastIPAddressInformation address in nic.GetIPProperties().UnicastAddresses)
+                    if (address.Address.AddressFamily == AddressFamily.InterNetwork)
+                        addresses[address.Address.ToString()] = mac;
+            }
+            return addresses;
+        }
+
+        // The subnet of the named adapter (or else the first one with a gateway), as a suggested scan target.
+        public static string LocalSubnet(string preferredName)
+        {
+            NetworkInterface nic = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .OrderByDescending(n => n.Name == preferredName)
+                .ThenByDescending(n => n.GetIPProperties().GatewayAddresses.Count > 0)
+                .FirstOrDefault();
+            if (nic == null) return "";
+
+            UnicastIPAddressInformation address = nic.GetIPProperties().UnicastAddresses
+                .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
+            if (address == null || address.IPv4Mask == null) return "";
+
+            byte[] ip = address.Address.GetAddressBytes();
+            byte[] mask = address.IPv4Mask.GetAddressBytes();
+            int prefix = 0;
+            foreach (byte part in mask)
+                for (int bit = 7; bit >= 0; bit--)
+                    prefix += (part >> bit) & 1;
+            // Never suggest more than 254 hosts; larger scans should be typed on purpose.
+            if (prefix < 24) { prefix = 24; mask = new byte[] { 255, 255, 255, 0 }; }
+
+            return string.Format("{0}.{1}.{2}.{3}/{4}",
+                ip[0] & mask[0], ip[1] & mask[1], ip[2] & mask[2], ip[3] & mask[3], prefix);
         }
 
         // Exactly four dot-separated numbers, each 0-255.

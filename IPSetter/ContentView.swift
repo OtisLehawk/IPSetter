@@ -6,88 +6,32 @@
 //
 
 import SwiftUI
-import SystemConfiguration
-import Foundation
 
-
-struct NetworkInterface: Identifiable, Hashable {
-    var id: String { "\(serviceName) - \(interfaceName)" }
-    var serviceName: String
-    var interfaceName: String
-}
-
-
-//Stores all the states of each variable
+//The IP Setter tab
 struct ContentView: View {
-    @State private var selectedInterface: NetworkInterface? = nil //Used for Int. Dropdown
-    @State private var interfaceOptions: [NetworkInterface] = [] //Used for Int. Dropdown
-    @State private var isFetchingInterfaces = true // Track if interfaces are being fetched
-    @State private var errorMessage = ""
+    @Binding var preferredDevice: String   // shared with the scanner, to pick its starting subnet
+
+    @State private var services: [NetworkService] = [] //Used for Int. Dropdown
+    @State private var addresses: [String: String] = [:] // device -> IP, for connected devices
+    @State private var devices: Set<String> = [] // to notice adapters being added or removed
+    @State private var selectedInterface: NetworkService? = nil
     @State private var ipAddress = ""
     @State private var selectedSubnet: String = "255.255.255.0" // Initialize with a default value
     @State private var gatewayLastOctet: String = "1" // Initialize with "1"
-    @State private var fullGateway: String = "" // Store the full gateway
     @State private var DHCPcheck = false // Track the checkbox state
-    @State private var currentIpAddress = ""
-    @State private var showErrorAlert = false
-    @State private var totalTimesUsed = 0
-    @State private var keystrokesSaved = 0
+    @State private var errorMessage = ""
+    @State private var showError = false
+    @State private var totalTimesUsed = UserDefaults.standard.integer(forKey: "totalTimesUsed")
+    @State private var keystrokesSaved = UserDefaults.standard.integer(forKey: "keystrokesSaved")
     @State private var isStatsViewVisible = false
-    @State private var resetCounters = false // New @State property
+    @State private var resetCounters = false
 
-    
-    
-    init() {
-        let savedTotalTimesUsed = UserDefaults.standard.integer(forKey: "totalTimesUsed")
-        let savedKeystrokesSaved = UserDefaults.standard.integer(forKey: "keystrokesSaved")
-        _totalTimesUsed = State(initialValue: savedTotalTimesUsed)
-        _keystrokesSaved = State(initialValue: savedKeystrokesSaved)
+    init(preferredDevice: Binding<String>) {
+        _preferredDevice = preferredDevice
     }
 
+    private static let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-
-    
-    
-    // Warns if an incorrect IP Is Used
-    struct IPv4Address {
-        let address: [Int]
-        
-        init?(_ addressString: String) {
-            // Check if the input contains a subnet mask (e.g., "/24")
-            if addressString.contains("/") {
-                let parts = addressString.split(separator: "/")
-                
-                guard parts.count == 2,
-                      let ipPart = parts.first,
-                      let subnetMask = Int(parts[1]),
-                      let ip = IPv4Address(String(ipPart)) else {
-                    return nil // Invalid format
-                }
-                
-                // Check if the IP address falls within the "169.254.1.0/24" range
-                if subnetMask == 24 && ip.address.prefix(3) == [169, 254, 1] {
-                    address = ip.address
-                    return
-                }
-            }
-            
-            // Perform the regular IP address validation
-            let parts = addressString.split(separator: ".").compactMap { Int($0) }
-            
-            guard parts.count == 4 else {
-                return nil // Invalid IPv4 address
-            }
-            
-            for part in parts {
-                guard part >= 0 && part <= 255 else {
-                    return nil // Invalid IPv4 address
-                }
-            }
-            
-            address = parts
-        }
-    }
-    
     // Add your preset IPs here
     let presetIPs = [
         "",
@@ -112,44 +56,42 @@ struct ContentView: View {
         ("/18", "255.255.192.0"),
         ("/17", "255.255.128.0"),
         ("/16", "255.255.0.0")]
-    
-    
-    
-    //Main App Body
+
+    // Connected interfaces first.
+    private var sortedServices: [NetworkService] {
+        services.filter { addresses[$0.device] != nil } + services.filter { addresses[$0.device] == nil }
+    }
+
+    private var typedGateway: String? {
+        !DHCPcheck && isValidIPv4(ipAddress) ? buildGateway(ip: ipAddress, lastOctet: gatewayLastOctet) : nil
+    }
+
     var body: some View {
-        VStack(alignment: .center, spacing: 26.0) {
-            //Text("Set IP Settings")
-            //.font(.title)
-            
+        VStack(alignment: .center, spacing: 20.0) {
             // Dropdown to select network interface/service
             HStack {
                 Picker("Select Interface", selection: $selectedInterface) {
-                    Text("Select an Interface").tag(nil as NetworkInterface?)
-                    ForEach(interfaceOptions, id: \.self) { interface in
-                        Text("\(interface.serviceName) \(interface.interfaceName)").tag(interface as NetworkInterface?)
-                    }
-                }
-                
-                .frame(width: 400.0)
-                .pickerStyle(DefaultPickerStyle())
-                .onChange(of: selectedInterface) { newValue in
-                    // Update the current IP address when the interface is selected
-                    if let selectedInterface = newValue {
-                        if let currentIp = getCurrentIpAddress(for: selectedInterface) {
-                            currentIpAddress = currentIp
+                    Text("Select an Interface").tag(nil as NetworkService?)
+                    ForEach(sortedServices, id: \.self) { service in
+                        Label {
+                            Text(title(of: service))
+                        } icon: {
+                            Image(nsImage: dotImage(addresses[service.device] == nil ? .gray : .systemGreen))
                         }
+                        .labelStyle(.titleAndIcon)
+                        .tag(service as NetworkService?)
                     }
                 }
-                Button(action: {
-                    fetchNetworkInterfaces()
-                }) {
+                .frame(width: 420.0)
+                .onChange(of: selectedInterface) { service in
+                    preferredDevice = service?.device ?? ""
+                }
+
+                Button(action: { fetchNetworkInterfaces() }) {
                     Label("Refresh", systemImage: "arrow.clockwise.circle")
                 }
             }
-            .padding(.top, 30.0)
-            
-            
-            
+
             // Dropdown to select preset IPs
             Picker("Preset IPs", selection: $ipAddress) {
                 ForEach(presetIPs, id: \.self) { presetIP in
@@ -157,423 +99,188 @@ struct ContentView: View {
                 }
             }
             .frame(width: 300.0)
-            .pickerStyle(DefaultPickerStyle())
-            
-            
-            
+            .disabled(DHCPcheck)
+
             // DHCP Checkbox and IP Textfield
             HStack {
                 Toggle("DHCP", isOn: $DHCPcheck)
-                    .onChange(of: DHCPcheck) { newValue in
-                        if newValue {
-                            // When DHCP is enabled, clear the IP address, subnet, and gateway
-                            ipAddress = presetIPs.first ?? "" // Set to a default value from presetIPs or an empty string
+                    .onChange(of: DHCPcheck) { enabled in
+                        if enabled {
+                            ipAddress = ""
                             selectedSubnet = "255.255.255.0" // Reset to the default subnet
-                            fullGateway = "" // Clear the gateway
-                            errorMessage = "" // Clear the error message
                         }
                     }
-                // Text box to enter IP address
                 TextField("Enter IP Address", text: $ipAddress)
-                    .frame(width: 200.0, height: 15.0)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-                    .disabled(DHCPcheck) // Disable if the checkbox is checked
-                    .onChange(of: ipAddress) { newValue in
-                        if !DHCPcheck { // Only validate the IP address if DHCP is not enabled
-                            if !isValidIPv4Address(ipAddress: newValue) {
-                                errorMessage = "Invalid IP Address"
-                            } else {
-                                errorMessage = ""
-                            }
-                        } else {
-                            errorMessage = "" // Clear the error message when DHCP is enabled
-                        }
-                        calculateFullGateway() // Call the function here
-                    }
-                // Display the error message if it's not empty and DHCP is not enabled
-                if !errorMessage.isEmpty && !DHCPcheck {
-                    Text(errorMessage)
+                    .frame(width: 200.0)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(DHCPcheck)
+
+                if !DHCPcheck && !ipAddress.isEmpty && !isValidIPv4(ipAddress) {
+                    Text("Invalid IP Address")
                         .foregroundColor(.red)
                         .font(.caption)
                 }
             }
-            
+
             // Dropdown to select subnet
             Picker("Subnet", selection: $selectedSubnet) {
                 ForEach(subnetOptions, id: \.0) { option in
-                    let subnetMask = option.1 // Extract the subnet mask
-                    Text("\(option.0), \(subnetMask)").tag(subnetMask) // Use subnetMask as the tag
-                        .disabled(DHCPcheck) // Disable if the checkbox is checked
+                    Text("\(option.0), \(option.1)").tag(option.1)
                 }
-                
             }
             .frame(width: 300.0)
-            .pickerStyle(DefaultPickerStyle())
-            .disabled(DHCPcheck) // Disable if the checkbox is checked
+            .disabled(DHCPcheck)
 
-            
             //Gateway
             HStack {
                 // Text box for the last octet of the gateway
                 Text("Gateway:")
                 TextField("1", text: $gatewayLastOctet)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                    .textFieldStyle(.roundedBorder)
                     .frame(width: 50)
-                    .disabled(DHCPcheck) // Disable if the checkbox is checked
-                    .onChange(of: gatewayLastOctet) { newValue in
-                        calculateFullGateway() // Call the function here
-                    }
+                    .disabled(DHCPcheck)
             }
-            
-            //Current IP Text
-            Text("Current IP Address: \(currentIpAddress)")
-            
-            // Buttons
-            
+
+            Text("Current IP Address: \(selectedInterface.flatMap { addresses[$0.device] } ?? "")")
+
             HStack {
                 Button("Cancel") {
-                    exit(0) // Close the application
+                    NSApplication.shared.terminate(nil)
                 }
-                
-                
-                // Apply button
                 Button("Apply") {
-
-                    if let selectedInterface = selectedInterface {
-                        if DHCPcheck {
-                            // Execute the DHCP command here
-                            executeTerminalDHCPCommand(selectedInterface: selectedInterface)
-                        } else if !ipAddress.isEmpty && !selectedSubnet.isEmpty && !fullGateway.isEmpty {
-                            // Execute the terminal command
-                            executeTerminalApplyCommand(selectedInterface: selectedInterface, ipAddress: ipAddress, selectedSubnet: selectedSubnet, fullGateway: fullGateway)
-                            totalTimesUsed += 1
-                            keystrokesSaved += 45
-                            updateTotalTimesUsed(totalTimesUsed)
-                            updateKeystrokesSaved(keystrokesSaved)
-                        } else {
-                            // Show error alert when necessary fields are not filled
-                            showErrorAlert = true
-                            return
-                        }
-
-                        // Update the current IP address after a 1-second delay
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                            if let currentIp = getCurrentIpAddress(for: selectedInterface) {
-                                currentIpAddress = currentIp
-                            }
-                        }
-                    } else {
-                        showErrorAlert = true
-                    }
+                    apply()
                 }
-                .background(Color(.displayP3, red: 0.0, green: 0.0, blue: 1.0))
-                
+                .buttonStyle(.borderedProminent)
+                .tint(.blue)
+            }
+
+            // Pinging is optional, so it sits apart below a divider.
+            Divider().frame(width: 420)
+            PingSection(typedGateway: typedGateway, service: selectedInterface?.name)
+
+            Spacer(minLength: 0)
+
+            HStack {
+                Spacer()
+                Button {
+                    openNetworkPreferencePane()
+                } label: {
+                    Image(systemName: "gear").foregroundColor(.green)
                 }
+                .buttonStyle(.plain)
+                .help("Open Network Settings")
 
-            
-            Spacer() // Push everything to the top
+                Button {
+                    runpingGoogleScript()
+                } label: {
+                    Image(systemName: "network").foregroundColor(.green)
+                }
+                .buttonStyle(.plain)
+                .help("Open Terminal and Ping Google")
 
-                        HStack {
-                            Spacer() // Push the button to the right
-                            Button{
-                                openNetworkPreferencePane()
-                            } label: {
-                                Image(systemName: "gear")
-                                    .foregroundColor(.green)
-                            }
-                            .buttonStyle(PlainButtonStyle())
-                            .help ("Open Network Settings")
-                            
-                            Button{
-                                runpingGoogleScript()
-                                
-                            } label: {
-                                Image(systemName: "network")
-                                    .foregroundColor(.green)
-                            }
-                            .buttonStyle(PlainButtonStyle())
-                            .help("Open Terminal and Ping Google")
-                            Button{
-                                isStatsViewVisible = true
-                            } label: {
-                                Image(systemName: "engine.combustion")
-                                    .foregroundColor(.green)
-                            }
-                            .buttonStyle(PlainButtonStyle())
-                            .help("Stats For Nerds")
-
-                            
-                        }
-                        .padding(.top, -20.0)
-                    }
+                Button {
+                    isStatsViewVisible = true
+                } label: {
+                    Image(systemName: "engine.combustion").foregroundColor(.green)
+                }
+                .buttonStyle(.plain)
+                .help("Stats For Nerds")
+            }
+        }
         .padding()
-        .onAppear {
-            // Fetch network interfaces when the view appears
-            fetchNetworkInterfaces()
-        }
-        .onChange(of: resetCounters) { newValue in
-            if newValue {
-                // Reset the counters and save the reset values to UserDefaults
-                totalTimesUsed = 0
-                keystrokesSaved = 0
-                UserDefaults.standard.set(totalTimesUsed, forKey: "totalTimesUsed")
-                UserDefaults.standard.set(keystrokesSaved, forKey: "keystrokesSaved")
+        .padding(.top, 10)
+        .onAppear { fetchNetworkInterfaces() }
+        .onReceive(Self.ticker) { _ in
+            let current = activeAddresses()
+            if current != addresses { addresses = current }
+            // A newly plugged in adapter brings a new service with it.
+            if Set(current.keys) != devices {
+                devices = Set(current.keys)
+                fetchNetworkInterfaces()
             }
         }
-        .alert(isPresented: $showErrorAlert) {
-            Alert(
-                title: Text("Error"),
-                message: Text("Please select an interface and provide a valid IP address."),
-                dismissButton: .default(Text("OK"))
-            )
+        .onChange(of: resetCounters) { _ in
+            totalTimesUsed = 0
+            keystrokesSaved = 0
+            saveStats()
         }
-        .onChange(of: ipAddress) { newValue in
-            if let ip = IPv4Address(newValue) {
-                let firstThreeOctets = ip.address.prefix(3).map { String($0) }.joined(separator: ".")
-                fullGateway = "\(firstThreeOctets).\(gatewayLastOctet)"
-            } else {
-                fullGateway = ""
-            }
+        .alert("Error", isPresented: $showError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage)
         }
         .sheet(isPresented: $isStatsViewVisible) {
-            // Present the StatsView in a separate sheet
             StatsView(isStatsViewVisible: $isStatsViewVisible, resetCounters: $resetCounters, totalTimesUsed: totalTimesUsed, keystrokesSaved: keystrokesSaved)
         }
     }
 
-    
-    func runpingGoogleScript() {
-        let scriptName = "pingGoogle.scpt"
-        let scriptPath = Bundle.main.path(forResource: scriptName, ofType: nil)
+    private func title(of service: NetworkService) -> String {
+        let name = "\(service.name) (\(service.device))"
+        guard let address = addresses[service.device] else { return name }
+        return "\(name)   \(address)"
+    }
 
-        if let scriptPath = scriptPath {
-            let process = Process()
-            process.launchPath = "/usr/bin/osascript"
-            process.arguments = [scriptPath]
-
-            process.launch()
-            process.waitUntilExit()
+    private func fetchNetworkInterfaces() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let found = listNetworkServices()
+            DispatchQueue.main.async {
+                addresses = activeAddresses()
+                services = found
+                if let selected = selectedInterface, !found.contains(selected) { selectedInterface = nil }
+            }
         }
     }
-    
-    // Update and save the values to UserDefaults when they change
-    private func updateTotalTimesUsed(_ newValue: Int) {
-        totalTimesUsed = newValue
-        UserDefaults.standard.set(totalTimesUsed, forKey: "totalTimesUsed")
+
+    private func apply() {
+        let ip = ipAddress.trimmingCharacters(in: .whitespaces)
+        guard let service = selectedInterface, DHCPcheck || isValidIPv4(ip) else {
+            show("Please select an interface and provide a valid IP address.")
+            return
+        }
+
+        let arguments: [String]
+        if DHCPcheck {
+            arguments = ["-setdhcp", service.name]
+        } else {
+            let gateway = buildGateway(ip: ip, lastOctet: gatewayLastOctet)
+            if !gateway.isEmpty && !isValidIPv4(gateway) {
+                show("The gateway's last octet must be between 0 and 255, or blank for no gateway.")
+                return
+            }
+            arguments = ["-setmanual", service.name, ip, selectedSubnet] + (gateway.isEmpty ? [] : [gateway])
+        }
+
+        let counts = !DHCPcheck
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = runCommand("/usr/sbin/networksetup", arguments)
+            DispatchQueue.main.async {
+                if result.status != 0 {
+                    show(result.output)
+                } else if counts {
+                    totalTimesUsed += 1
+                    keystrokesSaved += 45
+                    saveStats()
+                }
+            }
+        }
     }
 
-    private func updateKeystrokesSaved(_ newValue: Int) {
-        keystrokesSaved = newValue
+    private func show(_ message: String) {
+        errorMessage = message
+        showError = true
+    }
+
+    private func saveStats() {
+        UserDefaults.standard.set(totalTimesUsed, forKey: "totalTimesUsed")
         UserDefaults.standard.set(keystrokesSaved, forKey: "keystrokesSaved")
     }
-    
-    func openNetworkPreferencePane() {
-        let filePath = "/System/Library/PreferencePanes/Network.prefPane"
-        let fileURL = URL(fileURLWithPath: filePath)
-        
-        if FileManager.default.fileExists(atPath: filePath) {
-            let workspace = NSWorkspace.shared
-            workspace.open(fileURL)
-        } else {
-            print("File does not exist at path: \(filePath)")
-            // You can handle the case where the file does not exist as needed.
-        }
-    }
-    
-    //Get Current IP Address
-    func getCurrentIpAddress(for interface: NetworkInterface) -> String? {
-        let task = Process()
-        task.launchPath = "/usr/sbin/networksetup"
-        task.arguments = ["-getinfo", interface.serviceName]
 
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        task.standardError = pipe
-
-        task.launch()
-        task.waitUntilExit()
-
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        if let output = String(data: data, encoding: .utf8) {
-            // Split the output into lines
-            let lines = output.components(separatedBy: "\n")
-
-            // Search for the line that starts with "IP address:"
-            for line in lines {
-                if line.hasPrefix("IP address:") {
-                    // Extract the IP address value
-                    let ipAddressComponents = line.components(separatedBy: ":")
-                    if ipAddressComponents.count >= 2 {
-                        let ipAddress = ipAddressComponents[1].trimmingCharacters(in: .whitespaces)
-                        return ipAddress
-                    }
-                }
-            }
-        }
-
-        return nil
+    private func runpingGoogleScript() {
+        guard let scriptPath = Bundle.main.path(forResource: "pingGoogle.scpt", ofType: nil) else { return }
+        DispatchQueue.global().async { runCommand("/usr/bin/osascript", [scriptPath]) }
     }
 
-    
-    
-    func calculateFullGateway() {
-        if let ip = IPv4Address(ipAddress) {
-            let firstThreeOctets = ip.address.prefix(3).map { String($0) }.joined(separator: ".")
-            fullGateway = "\(firstThreeOctets).\(gatewayLastOctet)"
-        } else {
-            fullGateway = ""
-        }
-    }
-    
-
-    func executeTerminalApplyCommand(selectedInterface: NetworkInterface, ipAddress: String, selectedSubnet: String, fullGateway: String) {
-        let task = Process()
-        task.launchPath = "/usr/sbin/networksetup"
-        task.arguments = ["-setmanual", selectedInterface.serviceName, ipAddress, selectedSubnet, fullGateway]
-        //print task
-        print("Task arguments: \(task.arguments ?? [])")
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        task.standardError = pipe
-        
-        task.launch()
-        task.waitUntilExit()
-        
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        if let output = String(data: data, encoding: .utf8) {
-            print(output)
-        }
-    }
-    
-    func executeTerminalDHCPCommand(selectedInterface: NetworkInterface) {
-        let task = Process()
-        task.launchPath = "/usr/sbin/networksetup"
-        task.arguments = ["-setdhcp", selectedInterface.serviceName]
-        //print task
-        print("Task arguments: \(task.arguments ?? [])")
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        task.standardError = pipe
-        
-        task.launch()
-        task.waitUntilExit()
-        
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        if let output = String(data: data, encoding: .utf8) {
-            print(output)
-        }
-    }
-    
-    //Grab the network interfaces
-    func fetchNetworkInterfaces() {
-        isFetchingInterfaces = true
-        
-        let task = Process()
-        task.launchPath = "/usr/sbin/networksetup"
-        task.arguments = ["-listallnetworkservices"]
-        
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        task.launch()
-        
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        if let output = String(data: data, encoding: .utf8) {
-            var interfaces: [NetworkInterface] = []
-            
-            let lines = output.components(separatedBy: "\n")
-            for line in lines {
-                let cleanedLine = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                
-                // Skip the line starting with "An asterisk (*) denotes..."
-                if cleanedLine.starts(with: "An asterisk (*) denotes") {
-                    continue
-                }
-                
-
-                
-                if !cleanedLine.isEmpty {
-                    // Debug print statements to inspect the intermediate results
-                    print("Cleaned Line: \(cleanedLine)")
-                    
-                    let components = cleanedLine.components(separatedBy: " - ")
-                    if let serviceName = components.first?.trimmingCharacters(in: .whitespacesAndNewlines) {
-                        print("Service Name: \(serviceName)")
-                        let interface = NetworkInterface(serviceName: serviceName, interfaceName: "")
-                        interfaces.append(interface)
-                    }
-                }
-            }
-            interfaceOptions = interfaces
-        }
-        
-        task.waitUntilExit()
-        isFetchingInterfaces = false
-    }
-
-
-    
-    
-    
-    func executeTerminalCommand() -> [NetworkInterface] {
-        var interfaces: [NetworkInterface] = []
-        
-        let task = Process()
-        task.launchPath = "/usr/sbin/networksetup"
-        task.arguments = ["-listallhardwareports"]
-        
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        task.launch()
-        
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        if let output = String(data: data, encoding: .utf8) {
-            let lines = output.components(separatedBy: "\n")
-            for line in lines {
-                // Process the output to extract interface data as needed
-                // You need to parse the output and create NetworkInterface objects here
-                // Example: line format is "Hardware Port: Wi-Fi, Device: en0"
-                if let range = line.range(of: "Device: ") {
-                    let interfaceName = line[range.upperBound...].trimmingCharacters(in: .whitespaces)
-                    let serviceName = line.replacingOccurrences(of: "Device: \(interfaceName)", with:   "").trimmingCharacters(in: .whitespaces)
-                    let networkInterface = NetworkInterface(serviceName: serviceName, interfaceName: interfaceName)
-                    interfaces.append(networkInterface)
-                }
-            }
-        }
-        
-        task.waitUntilExit()
-        return interfaces
-    }
-    
-    
-    //Checks if correct IP is used
-    func isValidIPv4Address(ipAddress: String) -> Bool {
-        let parts = ipAddress.components(separatedBy: ".")
-        
-        // An IPv4 address should have exactly 4 parts
-        guard parts.count == 4 else { return false }
-        
-        for part in parts {
-            guard let number = Int(part), (0...255).contains(number) else {
-                return false
-            }
-        }
-        return true
-    }
-    
-    
-    
-    struct ContentView_Previews: PreviewProvider {
-        static var previews: some View {
-            ContentView()
-                
-        }
-    }
-    
-    struct NetworkInterface: Hashable {
-        let serviceName: String
-        let interfaceName: String
+    private func openNetworkPreferencePane() {
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Library/PreferencePanes/Network.prefPane"))
     }
 }
-
-
