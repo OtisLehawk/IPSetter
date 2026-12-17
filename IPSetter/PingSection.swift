@@ -37,10 +37,7 @@ struct PingSection: View {
     var body: some View {
         HStack(spacing: 8) {
             Text("Ping")
-            Image(systemName: "questionmark.circle")
-                .foregroundColor(.green)
                 .help(Self.help)
-                .accessibilityLabel(Self.help)
             Toggle("Gateway", isOn: $useGateway)
                 .toggleStyle(.checkbox)
                 .onChange(of: useGateway) { checked in

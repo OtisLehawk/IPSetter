@@ -158,8 +158,6 @@ struct ContentView: View {
             Divider().frame(width: 420)
             PingSection(typedGateway: typedGateway, service: selectedInterface?.name)
 
-            Spacer(minLength: 0)
-
             HStack {
                 Spacer()
                 Button {

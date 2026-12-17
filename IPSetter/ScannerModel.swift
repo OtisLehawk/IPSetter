@@ -18,6 +18,12 @@ final class ScannerModel: ObservableObject {
     @Published var targets = ""
     @Published var ports = ""
     @Published var webPorts = true
+
+    // How the list is being viewed, kept here so it survives switching tabs.
+    @Published var showAdvanced = false
+    @Published var hideDown = false
+    @Published var selection: String? = nil
+    @Published var sortOrder = [KeyPathComparator(\ScanHost.ipValue)]
     // -O (operating system guess) is left out: nmap only allows it when run as root.
     @Published var flags = [
         ScanFlag(flag: "-T4", description: "Faster timing. Good on a local network; may miss hosts on slow links.", on: true),

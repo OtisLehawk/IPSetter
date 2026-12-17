@@ -17,51 +17,88 @@ struct IPSetterApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup("Lehawk's IPSetter") {
             RootView()
                 .preferredColorScheme(.dark)
         }
-        .windowResizability(.contentMinSize)
+        .windowResizability(.contentSize)
     }
 }
 
 struct RootView: View {
     private enum Page { case setter, scanner }
 
-    @State private var tab = Page.setter
+    // Reports the size of the whole page, so that the window can be fitted to it.
+    private struct SizeKey: PreferenceKey {
+        static var defaultValue = CGSize.zero
+        static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
+    }
+
+    @State private var page = Page.setter
     @State private var preferredDevice = ""
+    @State private var setterSize = CGSize.zero
     @State private var scannerSize = CGSize(width: 1040, height: 660)
     @StateObject private var scanner = ScannerModel()
 
-    private static let setterSize = CGSize(width: 600, height: 520)
-
     var body: some View {
-        TabView(selection: $tab) {
+        VStack(spacing: 0) {
+            Picker("", selection: $page) {
+                Text("IP Setter").tag(Page.setter)
+                Text("IP Scanner").tag(Page.scanner)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.top, 8)
+
+            // The setter stays in place while hidden, so that what was typed is not lost.
             ContentView(preferredDevice: $preferredDevice)
-                .tabItem { Text("IP Setter") }
-                .tag(Page.setter)
-            ScannerView(model: scanner, preferredDevice: preferredDevice)
-                .tabItem { Text("IP Scanner") }
-                .tag(Page.scanner)
+                .frame(width: 600)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(height: page == .setter ? nil : 0)
+                .clipped()
+                .opacity(page == .setter ? 1 : 0)
+                .disabled(page != .setter)
+
+            if page == .scanner {
+                ScannerView(model: scanner, preferredDevice: preferredDevice)
+                    .frame(minWidth: 900, maxWidth: .infinity, minHeight: 500, maxHeight: .infinity)
+            }
         }
-        .padding(.top, 8)
-        .frame(minWidth: tab == .setter ? Self.setterSize.width : 900,
-               minHeight: tab == .setter ? Self.setterSize.height : 540)
-        .onChange(of: tab) { selected in
+        .background(GeometryReader { area in
+            Color.clear.preference(key: SizeKey.self, value: area.size)
+        })
+        .onPreferenceChange(SizeKey.self) { size in
+            guard page == .setter, size != setterSize else { return }
+            setterSize = size
+            fit(to: size)
+        }
+        .onChange(of: page) { selected in
             // The scanner needs a bigger window; go back to the small one afterwards.
-            DispatchQueue.main.async {
-                guard let window = NSApp.keyWindow else { return }
-                if selected == .setter { scannerSize = window.contentLayoutRect.size }
-                resize(window, to: selected == .setter ? Self.setterSize : scannerSize)
+            if selected == .setter {
+                if let window = mainWindow { scannerSize = window.contentLayoutRect.size }
+                fit(to: setterSize)
+            } else {
+                fit(to: scannerSize)
             }
         }
     }
 
-    // Grows and shrinks around the same spot.
-    private func resize(_ window: NSWindow, to size: CGSize) {
-        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
-        frame.origin.x = window.frame.midX - frame.width / 2
-        frame.origin.y = window.frame.maxY - frame.height
-        window.setFrame(frame, display: true, animate: true)
+    private var mainWindow: NSWindow? {
+        NSApp.keyWindow ?? NSApp.windows.first { $0.isVisible }
+    }
+
+    // Grows and shrinks the window around the same spot.
+    private func fit(to size: CGSize) {
+        DispatchQueue.main.async {
+            guard size.height > 0, let window = mainWindow else { return }
+            // Whatever the title bar takes up is added on top of the content.
+            let titleBar = window.frame.height - window.contentLayoutRect.height
+            var frame = window.frame
+            frame.size = CGSize(width: size.width, height: size.height + titleBar)
+            frame.origin.x = window.frame.midX - frame.width / 2
+            frame.origin.y = window.frame.maxY - frame.height
+            window.setFrame(frame, display: true)
+        }
     }
 }

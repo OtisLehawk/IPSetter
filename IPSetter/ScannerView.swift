@@ -24,10 +24,6 @@ struct ScannerView: View {
     @ObservedObject var model: ScannerModel
     let preferredDevice: String
 
-    @State private var showAdvanced = false
-    @State private var hideDown = false
-    @State private var selection: String? = nil
-    @State private var sortOrder = [KeyPathComparator(\ScanHost.ipValue)]
 
     init(model: ScannerModel, preferredDevice: String) {
         self.model = model
@@ -35,9 +31,9 @@ struct ScannerView: View {
     }
 
     private var rows: [ScanHost] {
-        let visible = model.hosts.values.filter { !(hideDown && $0.status == .down) }
-        let key = sortOrder.first?.keyPath
-        let reverse = sortOrder.first?.order == .reverse
+        let visible = model.hosts.values.filter { !(model.hideDown && $0.status == .down) }
+        let key = model.sortOrder.first?.keyPath
+        let reverse = model.sortOrder.first?.order == .reverse
 
         // Blanks always go to the bottom, whichever way the column is sorted.
         func text(_ host: ScanHost) -> String? {
@@ -71,7 +67,7 @@ struct ScannerView: View {
     }
 
     private var selected: ScanHost? {
-        selection.flatMap { model.hosts[$0] }
+        model.selection.flatMap { model.hosts[$0] }
     }
 
     var body: some View {
@@ -109,13 +105,13 @@ struct ScannerView: View {
             }
 
             HStack {
-                Button((showAdvanced ? "▾" : "▸") + " Advanced options") { showAdvanced.toggle() }
+                Button((model.showAdvanced ? "▾" : "▸") + " Advanced options") { model.showAdvanced.toggle() }
                 // The count shows that options are in effect even while they are folded away.
                 let count = model.flags.filter { $0.on }.count
                 Text(count > 0 ? "\(count) on" : "").foregroundColor(.secondary)
             }
 
-            if showAdvanced {
+            if model.showAdvanced {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach($model.flags) { $flag in
                         Toggle("\(flag.flag)   \(flag.description)", isOn: $flag.on)
@@ -133,7 +129,7 @@ struct ScannerView: View {
                 Text("● Up").foregroundColor(.green)
                 Text("● Down").foregroundColor(.red)
                 Text("● Unknown").foregroundColor(.gray)
-                Toggle("Hide offline", isOn: $hideDown)
+                Toggle("Hide offline", isOn: $model.hideDown)
             }
         }
         .padding(10)
@@ -165,7 +161,7 @@ struct ScannerView: View {
     }
 
     private var table: some View {
-        Table(rows, selection: $selection, sortOrder: $sortOrder) {
+        Table(rows, selection: $model.selection, sortOrder: $model.sortOrder) {
             TableColumn("Status", value: \ScanHost.statusRank) { (host: ScanHost) in
                 HStack(spacing: 5) {
                     Circle().fill(color(of: host.status)).frame(width: 9, height: 9)

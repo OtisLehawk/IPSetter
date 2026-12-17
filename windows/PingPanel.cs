@@ -1,5 +1,4 @@
 using System;
-using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Net.NetworkInformation;
@@ -39,11 +38,10 @@ namespace IPSetter
             Anchor = AnchorStyles.None;
             Margin = new Padding(0, 2, 0, 2);
 
-            HelpMark help = new HelpMark { Anchor = AnchorStyles.None, AccessibleName = "About ping", AccessibleDescription = Help };
-            toolTip.SetToolTip(help, Help);
+            Label title = new Label { Text = "Ping", AutoSize = true, Anchor = AnchorStyles.None, Cursor = Cursors.Help, AccessibleDescription = Help };
+            toolTip.SetToolTip(title, Help);
 
-            Controls.Add(new Label { Text = "Ping", AutoSize = true, Anchor = AnchorStyles.None });
-            Controls.Add(help);
+            Controls.Add(title);
             Controls.Add(gatewayCheck);
             Controls.Add(customBox);
             Controls.Add(dot);
@@ -156,28 +154,6 @@ namespace IPSetter
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using (SolidBrush brush = new SolidBrush(ForeColor))
                 e.Graphics.FillEllipse(brush, (Width - diameter) / 2, (Height - diameter) / 2, diameter, diameter);
-        }
-    }
-
-    // A circled question mark that explains something when hovered.
-    public class HelpMark : Control
-    {
-        public HelpMark()
-        {
-            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Size = new Size(16, 16);
-            Cursor = Cursors.Help;
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            float diameter = Width * 13f / 16f;
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using (Pen pen = new Pen(Theme.Green))
-                e.Graphics.DrawEllipse(pen, (Width - diameter) / 2, (Height - diameter) / 2, diameter, diameter);
-            using (Font font = new Font("Segoe UI", Height * 10f / 16f, GraphicsUnit.Pixel))
-                TextRenderer.DrawText(e.Graphics, "?", font, ClientRectangle, Theme.Green,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
     }
 }
