@@ -28,10 +28,12 @@ jobs:
       - name: Build
         # Signed "to run locally" only. The project's entitlements need a paid certificate, so they are left out.
         run: |
+          set -o pipefail
+          report() { grep -E "error:" build.log | sort -u | head -10 | sed "s/^/::error::/"; }
           xcodebuild -project IPSetter.xcodeproj -target IPSetter -configuration Release \
             SYMROOT="$PWD/build" ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM="" \
-            CODE_SIGN_ENTITLEMENTS="" ENABLE_HARDENED_RUNTIME=NO
+            CODE_SIGN_ENTITLEMENTS="" ENABLE_HARDENED_RUNTIME=NO 2>&1 | tee build.log || { report; exit 1; }
           ditto -c -k --keepParent build/Release/IPSetter.app IPSetter-macOS.zip
       - uses: actions/upload-artifact@v4
         with:
