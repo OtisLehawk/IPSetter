@@ -48,8 +48,8 @@ namespace IPSetter
             return new List<Preset>
             {
                 new Preset("192.168.88.250", "Mikrotik"),
-                new Preset("192.168.1.250", ""),
-                new Preset("192.168.0.250", "Ubiquiti"),
+                new Preset("192.168.1.250", "Common/Ubiquiti"),
+                new Preset("192.168.0.250", "TP-Link/D-Link"),
                 new Preset("169.254.1.250", "Cambium")
             };
         }

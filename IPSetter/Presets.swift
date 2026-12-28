@@ -19,8 +19,8 @@ struct Preset: Codable, Identifiable {
     // Used until the user saves a list of their own.
     static let defaults = [
         Preset(ip: "192.168.88.250", description: "Mikrotik"),
-        Preset(ip: "192.168.1.250"),
-        Preset(ip: "192.168.0.250", description: "Ubiquiti"),
+        Preset(ip: "192.168.1.250", description: "Common/Ubiquiti"),
+        Preset(ip: "192.168.0.250", description: "TP-Link/D-Link"),
         Preset(ip: "169.254.1.250", description: "Cambium")
     ]
 

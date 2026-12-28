@@ -49,8 +49,8 @@ The app starts with these presets:
 | Preset | Description | Gateway, with the default last number of `1` |
 | --- | --- | --- |
 | `192.168.88.250` | Mikrotik | `192.168.88.1` |
-| `192.168.1.250` | | `192.168.1.1` |
-| `192.168.0.250` | Ubiquiti | `192.168.0.1` |
+| `192.168.1.250` | Common/Ubiquiti | `192.168.1.1` |
+| `192.168.0.250` | TP-Link/D-Link | `192.168.0.1` |
 | `169.254.1.250` | Cambium | `169.254.1.1` |
 
 A preset sets only the IP address. The subnet and gateway keep whatever is selected.
