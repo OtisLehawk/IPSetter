@@ -20,7 +20,3 @@ The IP Scanner needs [Nmap](https://nmap.org/download.html) installed.
 - Shortcuts to network settings and to ping Google
 
 On macOS the scanner has no operating system guess (`-O`), because Nmap only allows it when run as root.
-
-## Releasing
-
-Push a tag such as `v1.0`, or create a release with a new tag on GitHub. The Build workflow compiles both apps and attaches them to the release.
