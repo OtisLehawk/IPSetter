@@ -10,17 +10,6 @@ namespace IPSetter
 {
     public class MainForm : Form
     {
-        // Add your preset IPs here
-        private static readonly string[] PresetIPs =
-        {
-            "",
-            "192.168.88.250",
-            "192.168.11.250",
-            "192.168.1.250",
-            "192.168.0.250",
-            "169.254.1.250"
-        };
-
         private static readonly string[] SubnetMasks =
         {
             "255.255.255.252", "255.255.255.248", "255.255.255.240", "255.255.255.224", "255.255.255.192",
@@ -33,7 +22,10 @@ namespace IPSetter
         private readonly ComboBox interfaceBox = new InterfaceBox { Width = 270, DropDownWidth = 480 };
         private readonly PingPanel pingPanel = new PingPanel();
         private string adapterSnapshot = ""; // to notice adapters connecting and disconnecting
-        private readonly ComboBox presetBox = new DarkComboBox { Width = 180 };
+        private readonly ComboBox presetBox = new DarkComboBox { Width = 220, MaxDropDownItems = 15 };
+        private readonly PresetStore presetStore = new PresetStore(PresetStore.DefaultPath);
+        private List<Preset> presets;
+        private bool showingPresets; // the list is being refilled, not chosen from
         private readonly ComboBox subnetBox = new DarkComboBox { Width = 180 };
         private readonly CheckBox dhcpBox = new CheckBox { Text = "DHCP", AutoSize = true, Anchor = AnchorStyles.None };
         private readonly TextBox ipBox = new TextBox { Width = 150, MaxLength = 15, Anchor = AnchorStyles.None, BorderStyle = BorderStyle.FixedSingle, BackColor = Theme.Field, ForeColor = Theme.Text };
@@ -70,8 +62,7 @@ namespace IPSetter
             StartPosition = FormStartPosition.CenterScreen;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
-            presetBox.Items.AddRange(PresetIPs);
-            presetBox.SelectedIndex = 0;
+            ShowPresets(presetStore.Load());
             for (int i = 0; i < SubnetMasks.Length; i++)
                 subnetBox.Items.Add("/" + (FirstPrefixLength - i) + ", " + SubnetMasks[i]);
             subnetBox.SelectedIndex = DefaultSubnetIndex;
@@ -84,8 +75,11 @@ namespace IPSetter
             refresh.MinimumSize = Size.Empty;
             refresh.Size = new Size(75, 23);
             refresh.Click += delegate { RefreshInterfaces(); };
+            IconButton editPresets = Shortcut(Icons.Gear, "Edit preset IPs", delegate { EditPresets(); });
+            editPresets.Anchor = AnchorStyles.None;
+            editPresets.Margin = new Padding(2, 6, 0, 0); // level with the middle of the list
             table.Controls.Add(Row(Caption("Select Interface"), interfaceBox, refresh));
-            table.Controls.Add(Row(Caption("Preset IPs"), presetBox));
+            table.Controls.Add(Row(Caption("Preset IPs"), presetBox, editPresets));
             table.Controls.Add(Row(dhcpBox, ipBox, ipError));
             table.Controls.Add(Row(Caption("Subnet"), subnetBox));
             table.Controls.Add(Row(Caption("Gateway:"), gatewayBox));
@@ -129,7 +123,8 @@ namespace IPSetter
             Theme.Placeholder(ipBox, "Enter IP Address");
             ActiveControl = ipBox;
 
-            presetBox.SelectedIndexChanged += delegate { ipBox.Text = (string)presetBox.SelectedItem; };
+            presetBox.SelectedIndexChanged += delegate { if (!showingPresets) ipBox.Text = ((Preset)presetBox.SelectedItem).Ip; };
+            presetBox.DropDown += delegate { FitPresetList(); };
             ipBox.TextChanged += delegate { ipError.Visible = ipBox.Text.Length > 0 && !NetworkConfig.IsValidIPv4(ipBox.Text); };
             gatewayBox.KeyPress += delegate(object s, KeyPressEventArgs e) { e.Handled = !char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar); };
             dhcpBox.CheckedChanged += delegate { OnDhcpChanged(); };
@@ -244,6 +239,34 @@ namespace IPSetter
             interfaceBox.SelectedIndex = 1 + adapters.FindIndex(a => a.Name == selected); // 0 if it has gone
             interfaceBox.EndUpdate();
             interfaceBox.Invalidate();
+        }
+
+        // Fills the preset list, keeping the current choice. The IP box is left as it is.
+        private void ShowPresets(List<Preset> list)
+        {
+            Preset selected = presetBox.SelectedItem as Preset;
+            presets = list;
+            showingPresets = true;
+            presetBox.BeginUpdate();
+            presetBox.Items.Clear();
+            presetBox.Items.Add(new Preset("", "")); // no preset
+            presetBox.Items.AddRange(list.ToArray());
+            presetBox.SelectedIndex = selected == null ? 0 : 1 + list.FindIndex(p => p.Ip == selected.Ip);
+            presetBox.EndUpdate();
+            showingPresets = false;
+        }
+
+        // Makes the open list wide enough for the longest description.
+        private void FitPresetList()
+        {
+            int widest = presets.Select(p => TextRenderer.MeasureText(p.ToString(), presetBox.Font).Width).DefaultIfEmpty(0).Max();
+            presetBox.DropDownWidth = Math.Max(presetBox.Width, widest + SystemInformation.VerticalScrollBarWidth);
+        }
+
+        private void EditPresets()
+        {
+            using (PresetsForm form = new PresetsForm(presetStore, presets))
+                if (form.ShowDialog(this) == DialogResult.OK) ShowPresets(form.Presets);
         }
 
         // The gateway about to be applied; with DHCP or no address typed, the adapter's current one.

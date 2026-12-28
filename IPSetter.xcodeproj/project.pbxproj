@@ -15,6 +15,8 @@
 		6B5D79902ABF34D900008E44 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B5D798F2ABF34D800008E44 /* StatsView.swift */; };
 		7A1000010000000000000002 /* Network.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000010000000000000001 /* Network.swift */; };
 		7A1000020000000000000002 /* PingSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000020000000000000001 /* PingSection.swift */; };
+		7A1000070000000000000002 /* Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000070000000000000001 /* Presets.swift */; };
+		7A1000080000000000000002 /* PresetsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000080000000000000001 /* PresetsView.swift */; };
 		7A1000030000000000000002 /* ScanInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000030000000000000001 /* ScanInput.swift */; };
 		7A1000040000000000000002 /* NmapScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000040000000000000001 /* NmapScan.swift */; };
 		7A1000050000000000000002 /* ScannerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000050000000000000001 /* ScannerModel.swift */; };
@@ -36,6 +38,8 @@
 		6B5D798F2ABF34D800008E44 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		7A1000010000000000000001 /* Network.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Network.swift; sourceTree = "<group>"; };
 		7A1000020000000000000001 /* PingSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PingSection.swift; sourceTree = "<group>"; };
+		7A1000070000000000000001 /* Presets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Presets.swift; sourceTree = "<group>"; };
+		7A1000080000000000000001 /* PresetsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetsView.swift; sourceTree = "<group>"; };
 		7A1000030000000000000001 /* ScanInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanInput.swift; sourceTree = "<group>"; };
 		7A1000040000000000000001 /* NmapScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NmapScan.swift; sourceTree = "<group>"; };
 		7A1000050000000000000001 /* ScannerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerModel.swift; sourceTree = "<group>"; };
@@ -78,6 +82,8 @@
 				6B5D798F2ABF34D800008E44 /* StatsView.swift */,
 				7A1000010000000000000001 /* Network.swift */,
 				7A1000020000000000000001 /* PingSection.swift */,
+				7A1000070000000000000001 /* Presets.swift */,
+				7A1000080000000000000001 /* PresetsView.swift */,
 				7A1000030000000000000001 /* ScanInput.swift */,
 				7A1000040000000000000001 /* NmapScan.swift */,
 				7A1000050000000000000001 /* ScannerModel.swift */,
@@ -174,6 +180,8 @@
 				6B5D79902ABF34D900008E44 /* StatsView.swift in Sources */,
 				7A1000010000000000000002 /* Network.swift in Sources */,
 				7A1000020000000000000002 /* PingSection.swift in Sources */,
+				7A1000070000000000000002 /* Presets.swift in Sources */,
+				7A1000080000000000000002 /* PresetsView.swift in Sources */,
 				7A1000030000000000000002 /* ScanInput.swift in Sources */,
 				7A1000040000000000000002 /* NmapScan.swift in Sources */,
 				7A1000050000000000000002 /* ScannerModel.swift in Sources */,

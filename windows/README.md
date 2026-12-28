@@ -12,6 +12,7 @@ Run `bin\IPSetter.exe` and accept the administrator prompt (Windows requires it 
 
 ## IP Setter extras
 
+- The gear beside **Preset IPs** edits the list. It is saved in `%AppData%\IPSetter\presets.xml`.
 - The interface list marks connected adapters with a green dot and shows their address and hardware name.
 - **Ping** (below the divider, optional) shows a green dot and the reply time, or a red dot and "no reply". With **Gateway** ticked it pings the gateway you are about to apply, or the adapter's current one with DHCP or no address typed. Typing a custom IP unticks Gateway and pings that instead. Hover over the word **Ping** for the same explanation. Pings follow Windows routing, so with two adapters on the same subnet a reply may come through the other one.
 

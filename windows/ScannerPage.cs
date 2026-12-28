@@ -343,30 +343,13 @@ namespace IPSetter
             grid.Columns["mac"].ToolTipText = "MAC and manufacturer are only visible for devices on your own subnet.";
             grid.Columns["comment"].ToolTipText = "Click to type a note. It is saved and follows the device's MAC address.";
 
+            Theme.Apply(grid);
             grid.Dock = DockStyle.Fill;
-            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             grid.AllowUserToAddRows = false;
             grid.AllowUserToDeleteRows = false;
-            grid.AllowUserToResizeRows = false;
-            grid.RowHeadersVisible = false;
-            grid.MultiSelect = false;
             grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            grid.BorderStyle = BorderStyle.None;
-            grid.BackgroundColor = Theme.Field;
-            grid.GridColor = Color.FromArgb(70, 70, 69);
-            grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            grid.EnableHeadersVisualStyles = false;
-            grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
-            grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.Control;
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = Theme.Text;
-            grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Theme.Control;
-            grid.DefaultCellStyle.BackColor = Theme.Background;
-            grid.DefaultCellStyle.ForeColor = Theme.Text;
-            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(58, 58, 105);
-            grid.DefaultCellStyle.SelectionForeColor = Theme.Text;
             // Stops the list flickering while results arrive.
             typeof(DataGridView).GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(grid, true, null);
-            foreach (Control child in grid.Controls) DarkScrollBar(child);
 
             grid.CellPainting += PaintStatus;
             grid.SortCompare += CompareRows;
@@ -383,11 +366,6 @@ namespace IPSetter
                 if (links.Count > 0) Open(links[0]);
             };
             grid.SelectionChanged += delegate { UpdateBrowseButton(); };
-            grid.EditingControlShowing += delegate(object s, DataGridViewEditingControlShowingEventArgs e)
-            {
-                e.Control.BackColor = Theme.Field;
-                e.Control.ForeColor = Theme.Text;
-            };
             grid.CellMouseDown += delegate(object s, DataGridViewCellMouseEventArgs e)
             {
                 if (e.Button == MouseButtons.Right && e.RowIndex >= 0 && e.ColumnIndex >= 0 && !grid.IsCurrentCellInEditMode)
@@ -573,14 +551,6 @@ namespace IPSetter
             if (disposing) StopScan();
             base.Dispose(disposing);
         }
-
-        private static void DarkScrollBar(Control control)
-        {
-            control.HandleCreated += delegate { NativeTheme(control.Handle, "DarkMode_Explorer", null); };
-        }
-
-        [DllImport("uxtheme.dll", EntryPoint = "SetWindowTheme", CharSet = CharSet.Unicode)]
-        private static extern int NativeTheme(IntPtr window, string appName, string idList);
 
         private static TextBox NewTextBox(int width)
         {

@@ -54,6 +54,38 @@ namespace IPSetter
             control.HandleCreated += delegate { SetWindowTheme(control.Handle, "DarkMode_CFD", null); };
         }
 
+        // The look shared by the scanner results and the preset editor.
+        public static void Apply(DataGridView grid)
+        {
+            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            grid.AllowUserToResizeRows = false;
+            grid.RowHeadersVisible = false;
+            grid.MultiSelect = false;
+            grid.BorderStyle = BorderStyle.None;
+            grid.BackgroundColor = Theme.Field;
+            grid.GridColor = Color.FromArgb(70, 70, 69);
+            grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            grid.EnableHeadersVisualStyles = false;
+            grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
+            grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.Control;
+            grid.ColumnHeadersDefaultCellStyle.ForeColor = Theme.Text;
+            grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Theme.Control;
+            grid.DefaultCellStyle.BackColor = Theme.Background;
+            grid.DefaultCellStyle.ForeColor = Theme.Text;
+            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(58, 58, 105);
+            grid.DefaultCellStyle.SelectionForeColor = Theme.Text;
+            grid.EditingControlShowing += delegate(object s, DataGridViewEditingControlShowingEventArgs e)
+            {
+                e.Control.BackColor = Theme.Field;
+                e.Control.ForeColor = Theme.Text;
+            };
+            foreach (Control child in grid.Controls)
+            {
+                Control bar = child;
+                bar.HandleCreated += delegate { SetWindowTheme(bar.Handle, "DarkMode_Explorer", null); };
+            }
+        }
+
         public static Button Button(string text, Color color)
         {
             Button button = new FlatButton
@@ -112,7 +144,7 @@ namespace IPSetter
         {
             if (index < 0) return;
             TextRenderer.DrawText(g, GetItemText(Items[index]), Font, area, Enabled ? Theme.Text : Theme.DimText,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
         // The closed box is painted over, because Windows draws its border and arrow button light.

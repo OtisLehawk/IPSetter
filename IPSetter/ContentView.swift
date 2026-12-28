@@ -15,6 +15,8 @@ struct ContentView: View {
     @State private var addresses: [String: String] = [:] // device -> IP, for connected devices
     @State private var devices: Set<String> = [] // to notice adapters being added or removed
     @State private var selectedInterface: NetworkService? = nil
+    @State private var presets = Preset.load()
+    @State private var isPresetsViewVisible = false
     @State private var ipAddress = ""
     @State private var selectedSubnet: String = "255.255.255.0" // Initialize with a default value
     @State private var gatewayLastOctet: String = "1" // Initialize with "1"
@@ -32,14 +34,6 @@ struct ContentView: View {
 
     private static let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    // Add your preset IPs here
-    let presetIPs = [
-        "",
-        "192.168.88.250",
-        "192.168.11.250",
-        "192.168.1.250",
-        "192.168.0.250",
-        "169.254.1.250"]
     let subnetOptions: [(String, String)] = [
         ("/30", "255.255.255.252"),
         ("/29", "255.255.255.248"),
@@ -93,13 +87,24 @@ struct ContentView: View {
             }
 
             // Dropdown to select preset IPs
-            Picker("Preset IPs", selection: $ipAddress) {
-                ForEach(presetIPs, id: \.self) { presetIP in
-                    Text(presetIP).tag(presetIP)
+            HStack {
+                Picker("Preset IPs", selection: $ipAddress) {
+                    Text("").tag("") // no preset
+                    ForEach(presets) { preset in
+                        Text(preset.title).tag(preset.ip)
+                    }
                 }
+                .frame(width: 340.0)
+                .disabled(DHCPcheck)
+
+                Button {
+                    isPresetsViewVisible = true
+                } label: {
+                    Image(systemName: "gear").foregroundColor(.green)
+                }
+                .buttonStyle(.plain)
+                .help("Edit preset IPs")
             }
-            .frame(width: 300.0)
-            .disabled(DHCPcheck)
 
             // DHCP Checkbox and IP Textfield
             HStack {
@@ -206,6 +211,9 @@ struct ContentView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(errorMessage)
+        }
+        .sheet(isPresented: $isPresetsViewVisible) {
+            PresetsView(presets: $presets)
         }
         .sheet(isPresented: $isStatsViewVisible) {
             StatsView(isStatsViewVisible: $isStatsViewVisible, resetCounters: $resetCounters, totalTimesUsed: totalTimesUsed, keystrokesSaved: keystrokesSaved)
