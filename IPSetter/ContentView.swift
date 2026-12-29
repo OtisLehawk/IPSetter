@@ -17,6 +17,7 @@ struct ContentView: View {
     @State private var selectedInterface: NetworkService? = nil
     @State private var presets = Preset.load()
     @State private var isPresetsViewVisible = false
+    @State private var isUpdateViewVisible = false
     @State private var ipAddress = ""
     @State private var selectedSubnet: String = "255.255.255.0" // Initialize with a default value
     @State private var gatewayLastOctet: String = "1" // Initialize with "1"
@@ -164,6 +165,13 @@ struct ContentView: View {
             PingSection(typedGateway: typedGateway, service: selectedInterface?.name)
 
             HStack {
+                Button(Updater.current.title) {
+                    isUpdateViewVisible = true
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(.green)
+                .help("Check for updates")
+
                 Spacer()
                 Button {
                     openNetworkPreferencePane()
@@ -211,6 +219,9 @@ struct ContentView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(errorMessage)
+        }
+        .sheet(isPresented: $isUpdateViewVisible) {
+            UpdateView()
         }
         .sheet(isPresented: $isPresetsViewVisible) {
             PresetsView(presets: $presets)

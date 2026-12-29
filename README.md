@@ -11,6 +11,7 @@ Sets a network interface to a static IP or DHCP, pings a device so you can see w
 - [Ping a gateway or device](#ping-a-gateway-or-device)
 - [Scan a network](#scan-a-network)
 - [Shortcuts](#shortcuts)
+- [Updates](#updates)
 - [Windows and macOS differences](#windows-and-macos-differences)
 - [Building](#building)
 
@@ -18,7 +19,7 @@ Sets a network interface to a static IP or DHCP, pings a device so you can see w
 
 Get the latest version from the [Releases page](https://github.com/OtisLehawk/IPSetter/releases/latest).
 
-- **Windows:** download `IPSetter.exe` and run it. It asks for administrator rights, which Windows requires to change IP settings. The app is not code-signed, so Windows may warn you: choose **More info**, then **Run anyway**.
+- **Windows:** download `IPSetter-Windows.exe` and run it. It asks for administrator rights, which Windows requires to change IP settings. The app is not code-signed, so Windows may warn you: choose **More info**, then **Run anyway**.
 - **macOS:** download `IPSetter-macOS.zip`, unzip it and move IPSetter to Applications. The app is not notarized by Apple, so the first launch is blocked: open **System Settings > Privacy & Security** and choose **Open Anyway**.
 
 The IP Scanner also needs [Nmap](https://nmap.org/download.html). The IP Setter works without it.
@@ -164,6 +165,21 @@ At the bottom right of the IP Setter tab:
 
 - **Gear:** opens your computer's network settings.
 - **Globe:** opens a terminal and pings Google, to check your internet connection.
+
+At the bottom left is the app's version. Click it to [check for updates](#updates).
+
+## Updates
+
+Click the version number at the bottom left of the IP Setter tab. A window shows the installed and latest versions of IPSetter and Nmap.
+
+![The Updates window](docs/images/updates.png)
+
+If there is a newer IPSetter, click **Update and restart**. The app downloads it, checks that the file matches the one published on GitHub, replaces itself and opens again. Your presets and comments are kept.
+
+- The app only checks for updates when you open this window.
+- Nmap is not updated by the app. If it is missing or out of date, a button opens its download page.
+- Versions 1.2.1 and older do not have this feature, so update those by hand once from the [Releases page](https://github.com/OtisLehawk/IPSetter/releases/latest).
+- **macOS:** keep IPSetter in the Applications folder. It cannot update itself while running from Downloads.
 
 ## Windows and macOS differences
 

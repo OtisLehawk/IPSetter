@@ -17,6 +17,8 @@
 		7A1000020000000000000002 /* PingSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000020000000000000001 /* PingSection.swift */; };
 		7A1000070000000000000002 /* Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000070000000000000001 /* Presets.swift */; };
 		7A1000080000000000000002 /* PresetsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000080000000000000001 /* PresetsView.swift */; };
+		7A1000090000000000000002 /* Updates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000090000000000000001 /* Updates.swift */; };
+		7A10000A0000000000000002 /* UpdateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A10000A0000000000000001 /* UpdateView.swift */; };
 		7A1000030000000000000002 /* ScanInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000030000000000000001 /* ScanInput.swift */; };
 		7A1000040000000000000002 /* NmapScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000040000000000000001 /* NmapScan.swift */; };
 		7A1000050000000000000002 /* ScannerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000050000000000000001 /* ScannerModel.swift */; };
@@ -40,6 +42,8 @@
 		7A1000020000000000000001 /* PingSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PingSection.swift; sourceTree = "<group>"; };
 		7A1000070000000000000001 /* Presets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Presets.swift; sourceTree = "<group>"; };
 		7A1000080000000000000001 /* PresetsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetsView.swift; sourceTree = "<group>"; };
+		7A1000090000000000000001 /* Updates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updates.swift; sourceTree = "<group>"; };
+		7A10000A0000000000000001 /* UpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateView.swift; sourceTree = "<group>"; };
 		7A1000030000000000000001 /* ScanInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanInput.swift; sourceTree = "<group>"; };
 		7A1000040000000000000001 /* NmapScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NmapScan.swift; sourceTree = "<group>"; };
 		7A1000050000000000000001 /* ScannerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerModel.swift; sourceTree = "<group>"; };
@@ -84,6 +88,8 @@
 				7A1000020000000000000001 /* PingSection.swift */,
 				7A1000070000000000000001 /* Presets.swift */,
 				7A1000080000000000000001 /* PresetsView.swift */,
+				7A1000090000000000000001 /* Updates.swift */,
+				7A10000A0000000000000001 /* UpdateView.swift */,
 				7A1000030000000000000001 /* ScanInput.swift */,
 				7A1000040000000000000001 /* NmapScan.swift */,
 				7A1000050000000000000001 /* ScannerModel.swift */,
@@ -182,6 +188,8 @@
 				7A1000020000000000000002 /* PingSection.swift in Sources */,
 				7A1000070000000000000002 /* Presets.swift in Sources */,
 				7A1000080000000000000002 /* PresetsView.swift in Sources */,
+				7A1000090000000000000002 /* Updates.swift in Sources */,
+				7A10000A0000000000000002 /* UpdateView.swift in Sources */,
 				7A1000030000000000000002 /* ScanInput.swift in Sources */,
 				7A1000040000000000000002 /* NmapScan.swift in Sources */,
 				7A1000050000000000000002 /* ScannerModel.swift in Sources */,
@@ -331,7 +339,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lehawk.IPSetter;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -362,7 +370,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lehawk.IPSetter;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

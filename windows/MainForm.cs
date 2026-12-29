@@ -105,6 +105,19 @@ namespace IPSetter
 
             setterPage.Controls.Add(table);
             setterPage.Controls.Add(shortcuts);
+
+            LinkLabel version = new LinkLabel
+            {
+                Text = Updater.Show(Updater.Current),
+                AutoSize = true,
+                LinkBehavior = LinkBehavior.HoverUnderline,
+                LinkColor = Theme.Green,
+                ActiveLinkColor = Theme.Green
+            };
+            version.LinkClicked += delegate { using (UpdateForm form = new UpdateForm()) form.ShowDialog(this); };
+            toolTip.SetToolTip(version, "Check for updates");
+            setterPage.Controls.Add(version);
+            version.Location = new Point(10, SetterDesignSize.Height - version.PreferredSize.Height - 10);
             shortcuts.Location = new Point(SetterDesignSize.Width - shortcuts.PreferredSize.Width - 10, SetterDesignSize.Height - shortcuts.PreferredSize.Height - 8);
 
             TableLayoutPanel tabs = new TableLayoutPanel { Dock = DockStyle.Top, Height = TabStripHeight, ColumnCount = 1 };
@@ -369,6 +382,7 @@ namespace IPSetter
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Updater.CleanUp(Application.ExecutablePath);
             Application.Run(new MainForm());
         }
     }

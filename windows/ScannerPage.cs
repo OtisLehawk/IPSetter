@@ -18,7 +18,7 @@ namespace IPSetter
     // The IP Scanner tab.
     public class ScannerPage : Panel
     {
-        private const string DownloadPage = "https://nmap.org/download.html";
+        public const string DownloadPage = "https://nmap.org/download.html";
 
         private static readonly Color MatchColor = Color.FromArgb(255, 185, 40);
         private static readonly Color WebColor = Color.FromArgb(80, 165, 255);
@@ -456,11 +456,8 @@ namespace IPSetter
 
         private void Open(string address)
         {
-            // This app runs as administrator. Handing the address to Explorer opens the browser
-            // as the normal user, so pages found on the network do not load in an elevated browser.
-            string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-            try { Process.Start(new ProcessStartInfo(explorer, "\"" + address + "\"") { UseShellExecute = false }); }
-            catch (Win32Exception ex) { DarkDialog.Error(FindForm(), ex.Message); }
+            string error = Browser.Open(address);
+            if (error != null) DarkDialog.Error(FindForm(), error);
         }
 
         private void SaveComment(object sender, DataGridViewCellEventArgs e)
