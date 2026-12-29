@@ -10,6 +10,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -42,6 +43,7 @@ namespace IPSetter
         private readonly Button scanButton = Theme.Button("Scan", Theme.Blue);
         private readonly Button stopButton = Theme.Button("Stop", Theme.Control);
         private readonly Button browseButton = Theme.Button("Open in browser", Theme.Blue);
+        private readonly Button exportButton = Theme.Button("Export CSV", Theme.Control);
         private readonly ContextMenuStrip linkMenu = new ContextMenuStrip();
         private readonly Button advancedButton = Theme.Button("", Theme.Control);
         private readonly Label advancedCount = new Label { AutoSize = true, Anchor = AnchorStyles.None, ForeColor = Theme.DimText, MinimumSize = new Size(0, 25), TextAlign = ContentAlignment.MiddleLeft };
@@ -90,7 +92,9 @@ namespace IPSetter
             GreyWhenDisabled(browseButton);
             browseButton.Enabled = false;
             browseButton.Click += delegate { Browse(); };
-            AddRow(layout, Line(Caption("Targets"), targetBox, scanButton, stopButton, browseButton), SizeType.AutoSize);
+            exportButton.Enabled = false;
+            exportButton.Click += delegate { Export(); };
+            AddRow(layout, Line(Caption("Targets"), targetBox, scanButton, stopButton, browseButton, exportButton), SizeType.AutoSize);
             AddRow(layout, Line(Caption("Ports"), portBox, webPortsBox), SizeType.AutoSize);
 
             TableLayoutPanel options = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Margin = new Padding(3, 6, 3, 6) };
@@ -167,6 +171,7 @@ namespace IPSetter
 
             grid.Rows.Clear();
             rows.Clear();
+            exportButton.Enabled = false;
             grid.Columns["os"].Visible = flags.Contains("-O");
             wantedPorts = ScanInput.ParsePorts(portBox.Text);
             grid.Columns["wanted"].Visible = wantedPorts.Count > 0;
@@ -251,6 +256,7 @@ namespace IPSetter
             row.Visible = !(hideDownBox.Checked && host.Status == HostStatus.Down);
             Resort();
             UpdateBrowseButton();
+            exportButton.Enabled = true;
 
             if (lookUpNames && host.Name.Length == 0 && host.Status != HostStatus.Down) LookUpName(host);
         }
@@ -427,6 +433,33 @@ namespace IPSetter
                     linkMenu.Items.Add(address, null, delegate { Open(address); });
                 }
                 linkMenu.Show(browseButton, new Point(0, browseButton.Height));
+            }
+        }
+
+        // The list as it is on screen: same columns, same order, without hidden rows.
+        public string ToCsv()
+        {
+            List<DataGridViewColumn> columns = grid.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible).ToList();
+            StringBuilder text = new StringBuilder(Csv.Line(columns.Select(c => c.HeaderText)));
+            foreach (DataGridViewRow row in grid.Rows)
+                if (row.Visible) text.Append(Csv.Line(columns.Select(c => Convert.ToString(row.Cells[c.Index].Value) ?? "")));
+            return text.ToString();
+        }
+
+        private void Export()
+        {
+            grid.EndEdit(); // include a comment that is still being typed
+            using (SaveFileDialog dialog = new SaveFileDialog())
+            {
+                dialog.Filter = "CSV file (*.csv)|*.csv";
+                dialog.FileName = "IPSetter scan " + DateTime.Now.ToString("yyyy-MM-dd HHmm") + ".csv";
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+
+                // The byte order mark tells Excel that the file is UTF-8.
+                try { File.WriteAllText(dialog.FileName, ToCsv(), new UTF8Encoding(true)); }
+                catch (IOException ex) { DarkDialog.Error(FindForm(), "The file could not be saved: " + ex.Message); return; }
+                catch (UnauthorizedAccessException ex) { DarkDialog.Error(FindForm(), "The file could not be saved: " + ex.Message); return; }
+                statusLabel.Text = "Saved " + Path.GetFileName(dialog.FileName);
             }
         }
 

@@ -54,8 +54,19 @@ struct PingSection: View {
             Circle()
                 .fill(color)
                 .frame(width: 12, height: 12)
-            Text(result)
-                .frame(width: 110, alignment: .leading)
+            HStack(spacing: 8) {
+                Text(result)
+                if !shownTarget.isEmpty {
+                    Button {
+                        if let url = URL(string: "http://\(shownTarget)") { NSWorkspace.shared.open(url) }
+                    } label: {
+                        Image(systemName: "network").foregroundColor(.green)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open this address in the browser")
+                }
+            }
+            .frame(width: 110, alignment: .leading)
         }
         .onReceive(Self.ticker) { _ in tick() }
     }

@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 private let matchColor = Color(red: 1.0, green: 0.73, blue: 0.16)
 private let webColor = Color(red: 0.31, green: 0.65, blue: 1.0)
@@ -93,6 +94,8 @@ struct ScannerView: View {
                 Button("Stop") { model.stop() }
                     .disabled(!model.scanning)
                 browseButton
+                Button("Export CSV") { export() }
+                    .disabled(rows.isEmpty)
             }
 
             HStack {
@@ -197,6 +200,34 @@ struct ScannerView: View {
             if let id = ids.first, let link = model.hosts[id]?.links(wantedPorts: model.wantedPorts).first {
                 open(link)
             }
+        }
+    }
+
+    // The list as it is on screen: same order, without hidden rows.
+    private func csv() -> String {
+        let wanted = !model.wantedPorts.isEmpty
+        var text = Csv.line(["Status", "Name", "IP", "Ping (ms)", "Manufacturer", "MAC Address"]
+            + (wanted ? ["Your Ports"] : []) + ["Open Ports", "Comments"])
+        for host in rows {
+            text += Csv.line([host.status.title, host.name, host.ip, host.pingText, host.vendor, host.mac]
+                + (wanted ? [host.wanted] : []) + [host.ports, host.comment])
+        }
+        return text
+    }
+
+    private func export() {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd HHmm"
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.nameFieldStringValue = "IPSetter scan \(format.string(from: Date())).csv"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            // The byte order mark tells Excel that the file is UTF-8.
+            try Data(("\u{FEFF}" + csv()).utf8).write(to: url, options: .atomic)
+        } catch {
+            model.error = "The file could not be saved: \(error.localizedDescription)"
         }
     }
 

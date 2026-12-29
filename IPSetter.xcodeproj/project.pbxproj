@@ -19,6 +19,7 @@
 		7A1000080000000000000002 /* PresetsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000080000000000000001 /* PresetsView.swift */; };
 		7A1000090000000000000002 /* Updates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000090000000000000001 /* Updates.swift */; };
 		7A10000A0000000000000002 /* UpdateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A10000A0000000000000001 /* UpdateView.swift */; };
+		7A10000B0000000000000002 /* Csv.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A10000B0000000000000001 /* Csv.swift */; };
 		7A1000030000000000000002 /* ScanInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000030000000000000001 /* ScanInput.swift */; };
 		7A1000040000000000000002 /* NmapScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000040000000000000001 /* NmapScan.swift */; };
 		7A1000050000000000000002 /* ScannerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000050000000000000001 /* ScannerModel.swift */; };
@@ -44,6 +45,7 @@
 		7A1000080000000000000001 /* PresetsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetsView.swift; sourceTree = "<group>"; };
 		7A1000090000000000000001 /* Updates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updates.swift; sourceTree = "<group>"; };
 		7A10000A0000000000000001 /* UpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateView.swift; sourceTree = "<group>"; };
+		7A10000B0000000000000001 /* Csv.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Csv.swift; sourceTree = "<group>"; };
 		7A1000030000000000000001 /* ScanInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanInput.swift; sourceTree = "<group>"; };
 		7A1000040000000000000001 /* NmapScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NmapScan.swift; sourceTree = "<group>"; };
 		7A1000050000000000000001 /* ScannerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerModel.swift; sourceTree = "<group>"; };
@@ -90,6 +92,7 @@
 				7A1000080000000000000001 /* PresetsView.swift */,
 				7A1000090000000000000001 /* Updates.swift */,
 				7A10000A0000000000000001 /* UpdateView.swift */,
+				7A10000B0000000000000001 /* Csv.swift */,
 				7A1000030000000000000001 /* ScanInput.swift */,
 				7A1000040000000000000001 /* NmapScan.swift */,
 				7A1000050000000000000001 /* ScannerModel.swift */,
@@ -190,6 +193,7 @@
 				7A1000080000000000000002 /* PresetsView.swift in Sources */,
 				7A1000090000000000000002 /* Updates.swift in Sources */,
 				7A10000A0000000000000002 /* UpdateView.swift in Sources */,
+				7A10000B0000000000000002 /* Csv.swift in Sources */,
 				7A1000030000000000000002 /* ScanInput.swift in Sources */,
 				7A1000040000000000000002 /* NmapScan.swift in Sources */,
 				7A1000050000000000000002 /* ScannerModel.swift in Sources */,

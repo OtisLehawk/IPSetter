@@ -23,8 +23,9 @@ namespace IPSetter
         private readonly CheckBox gatewayCheck = new CheckBox { Text = "Gateway", Checked = true, AutoSize = true, Anchor = AnchorStyles.None };
         private readonly TextBox customBox = new TextBox { Width = 105, MaxLength = 15, Anchor = AnchorStyles.None, BorderStyle = BorderStyle.FixedSingle, BackColor = Theme.Field, ForeColor = Theme.Text };
         private readonly StatusDot dot = new StatusDot { Anchor = AnchorStyles.None };
+        private readonly IconButton browse = new IconButton(Icons.Globe, "Open in browser") { Anchor = AnchorStyles.None, Visible = false };
         // The minimum width stops the row shifting sideways as the reply time changes.
-        private readonly Label result = new Label { AutoSize = true, Anchor = AnchorStyles.None, MinimumSize = new Size(100, 0) };
+        private readonly Label result = new Label { AutoSize = true, Anchor = AnchorStyles.None, MinimumSize = new Size(52, 0) };
         private readonly ToolTip toolTip = new ToolTip { AutoPopDelay = 30000, InitialDelay = 200 };
 
         private string gateway = "";
@@ -46,6 +47,13 @@ namespace IPSetter
             Controls.Add(customBox);
             Controls.Add(dot);
             Controls.Add(result);
+            Controls.Add(browse);
+            toolTip.SetToolTip(browse, "Open this address in the browser");
+            browse.Click += delegate
+            {
+                string error = Target.Length == 0 ? null : Browser.Open("http://" + Target);
+                if (error != null) DarkDialog.Error(FindForm(), error);
+            };
 
             Theme.Placeholder(customBox, "Custom IP");
 
@@ -90,6 +98,7 @@ namespace IPSetter
             if (target != shownTarget || (target.Length == 0 && result.Text != none))
             {
                 shownTarget = target;
+                browse.Visible = target.Length > 0;
                 Show(Theme.DimText, target.Length > 0 ? "..." : none);
             }
             if (target.Length == 0 || waiting || !IsHandleCreated) return;

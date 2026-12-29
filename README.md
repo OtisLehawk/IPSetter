@@ -98,6 +98,8 @@ The **Ping** row pings one address every second, so you can see when a device co
 - **With DHCP ticked or no valid IP address**, it pings the selected interface's current gateway.
 - **If there is no gateway**, it shows "no gateway".
 
+The small **globe** beside the result opens the address being pinged in your browser, so you can go straight to the login page of a router or device.
+
 **Custom IP** pings any address you type instead, such as a new device at `192.168.1.20`. Typing here unticks **Gateway**, and ticking **Gateway** clears the custom address.
 
 If a device shows red but you think it is on:
@@ -146,6 +148,7 @@ Ports 80 and 443 are also checked unless you untick **Always check 80/443**. Wit
 - **Right-click** a row to open it in a browser, or copy its IP or MAC address.
 - **Click a column header** to sort.
 - **Hide offline** hides devices that are down.
+- **Export CSV** saves the list, with your comments, to a file that opens in Excel or another spreadsheet app. It matches what is on screen, so sort or hide offline devices first if you want.
 
 MAC addresses and manufacturers are only visible for devices on your own subnet.
 
