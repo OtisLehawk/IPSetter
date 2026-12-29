@@ -45,6 +45,9 @@ namespace IPSetter
         private readonly Button scannerTab = Theme.Button("IP Scanner", Theme.Control);
         private readonly Button applyButton = Theme.Button("Apply", Theme.Blue);
         private readonly Button cancelButton = Theme.Button("Cancel", Theme.Control);
+        private readonly Timer appliedTimer = new Timer { Interval = 2500 };
+        private string watchedInterface, watchedIp; // just applied; Windows may yet find it is taken
+        private DateTime watchUntil;
         private bool onScanner;
         private Size setterSize;
         private Size scannerSize = Size.Empty; // remembers how the user sized it
@@ -87,6 +90,7 @@ namespace IPSetter
 
             cancelButton.Click += delegate { Close(); };
             applyButton.Click += delegate { Apply(); };
+            appliedTimer.Tick += delegate { ShowApplied(false); };
             AcceptButton = applyButton;
             CancelButton = cancelButton;
             table.Controls.Add(Row(cancelButton, applyButton));
@@ -148,6 +152,7 @@ namespace IPSetter
             {
                 RefreshIfAdaptersChanged();
                 UpdateCurrentIp();
+                WarnIfRefused();
                 pingPanel.SetGateway(GatewayToPing());
             };
             currentIpTimer.Start();
@@ -342,15 +347,54 @@ namespace IPSetter
             }
 
             string error;
+            ShowApplied(false);
+            watchedIp = null;
             UseWaitCursor = true;
             Cursor.Current = Cursors.WaitCursor;
+            if (!dhcpBox.Checked && NetworkConfig.IsInUse(name, ip))
+            {
+                UseWaitCursor = false;
+                if (!DarkDialog.Confirm(this, "Address in use", "Another device on this network is already using " + ip
+                    + ".\n\nIf you use it too, both devices may lose their connection.", "Use anyway")) return;
+                UseWaitCursor = true;
+                Cursor.Current = Cursors.WaitCursor;
+            }
             try { error = NetworkConfig.RunNetsh(arguments); }
             catch (Exception ex) { error = ex.Message; }
             finally { UseWaitCursor = false; }
 
             if (error != null) ShowError(error);
-            else if (!dhcpBox.Checked) Stats.RecordUse();
+            else
+            {
+                ShowApplied(true);
+                if (!dhcpBox.Checked)
+                {
+                    Stats.RecordUse();
+                    watchedInterface = name;
+                    watchedIp = ip;
+                    watchUntil = DateTime.UtcNow.AddSeconds(15);
+                }
+            }
             UpdateCurrentIp();
+        }
+
+        // Turns the Apply button green for a moment.
+        private void ShowApplied(bool applied)
+        {
+            appliedTimer.Stop();
+            applyButton.Text = applied ? "Applied" : "Apply";
+            applyButton.BackColor = applied ? Theme.DarkGreen : Theme.Blue;
+            if (applied) appliedTimer.Start();
+        }
+
+        // Windows checks a new address for itself, which also covers networks we were not on before.
+        private void WarnIfRefused()
+        {
+            if (watchedIp == null) return;
+            string ip = watchedIp;
+            bool refused = NetworkConfig.IsDuplicate(watchedInterface, ip);
+            if (refused || DateTime.UtcNow > watchUntil) watchedIp = null;
+            if (refused) ShowError("Another device is already using " + ip + ", so Windows is not using it. Choose a different address.");
         }
 
         private void Launch(string fileName, string arguments)
@@ -369,6 +413,7 @@ namespace IPSetter
             if (disposing)
             {
                 currentIpTimer.Dispose();
+                appliedTimer.Dispose();
                 toolTip.Dispose();
             }
             base.Dispose(disposing);

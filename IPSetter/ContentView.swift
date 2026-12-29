@@ -24,6 +24,10 @@ struct ContentView: View {
     @State private var DHCPcheck = false // Track the checkbox state
     @State private var errorMessage = ""
     @State private var showError = false
+    @State private var addressInUse: String?
+    @State private var applying = false
+    @State private var applied = 0 // counts up, so that each success gets its full time on screen
+    @State private var showApplied = false
     @State private var totalTimesUsed = UserDefaults.standard.integer(forKey: "totalTimesUsed")
     @State private var keystrokesSaved = UserDefaults.standard.integer(forKey: "keystrokesSaved")
     @State private var isStatsViewVisible = false
@@ -153,11 +157,12 @@ struct ContentView: View {
                 Button("Cancel") {
                     NSApplication.shared.terminate(nil)
                 }
-                Button("Apply") {
+                Button(showApplied ? "Applied" : "Apply") {
                     apply()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.blue)
+                .tint(showApplied ? .green : .blue)
+                .disabled(applying)
             }
 
             // Pinging is optional, so it sits apart below a divider.
@@ -220,6 +225,12 @@ struct ContentView: View {
         } message: {
             Text(errorMessage)
         }
+        .alert("Address in use", isPresented: Binding(get: { addressInUse != nil }, set: { if !$0 { addressInUse = nil } })) {
+            Button("Use anyway", role: .destructive) { apply(evenIfInUse: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Another device on this network is already using \(addressInUse ?? "this address").\n\nIf you use it too, both devices may lose their connection.")
+        }
         .sheet(isPresented: $isUpdateViewVisible) {
             UpdateView()
         }
@@ -248,7 +259,7 @@ struct ContentView: View {
         }
     }
 
-    private func apply() {
+    private func apply(evenIfInUse: Bool = false) {
         let ip = ipAddress.trimmingCharacters(in: .whitespaces)
         guard let service = selectedInterface, DHCPcheck || isValidIPv4(ip) else {
             show("Please select an interface and provide a valid IP address.")
@@ -268,17 +279,40 @@ struct ContentView: View {
         }
 
         let counts = !DHCPcheck
+        applying = true
+        showApplied = false
         DispatchQueue.global(qos: .userInitiated).async {
+            if counts && !evenIfInUse && isInUse(ip, device: service.device) {
+                DispatchQueue.main.async {
+                    applying = false
+                    addressInUse = ip
+                }
+                return
+            }
             let result = runCommand("/usr/sbin/networksetup", arguments)
             DispatchQueue.main.async {
+                applying = false
                 if result.status != 0 {
                     show(result.output)
-                } else if counts {
+                    return
+                }
+                confirmApplied()
+                if counts {
                     totalTimesUsed += 1
                     keystrokesSaved += 45
                     saveStats()
                 }
             }
+        }
+    }
+
+    // Turns the Apply button green for a moment.
+    private func confirmApplied() {
+        applied += 1
+        showApplied = true
+        let current = applied
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            if applied == current { showApplied = false }
         }
     }
 

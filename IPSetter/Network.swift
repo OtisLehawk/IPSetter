@@ -110,6 +110,23 @@ func pingOnce(_ address: String) -> Double? {
     return Double(result.output[start.upperBound...].prefix { $0.isNumber || $0 == "." })
 }
 
+// Whether another device on this interface's own network answers at the address.
+func isInUse(_ address: String, device: String) -> Bool {
+    if activeAddresses().values.contains(address) { return false } // this Mac itself
+    // -b keeps the ping on this interface, whatever other networks there are.
+    let reply = runCommand("/sbin/ping", ["-n", "-c", "1", "-W", "900", "-t", "1", "-b", device, address])
+    return reply.status == 0 && isNeighbour(address, device: device, arpTable: runCommand("/usr/sbin/arp", ["-an"]).output)
+}
+
+// Only devices on the same network are in the ARP table; anything else was reached through a router.
+func isNeighbour(_ address: String, device: String, arpTable: String) -> Bool {
+    arpTable.components(separatedBy: "\n").contains { line in
+        // ? (192.168.1.1) at 0:11:22:a:b:c on en0 ifscope [ethernet]
+        let words = line.split(separator: " ")
+        return words.count > 5 && words[1] == "(\(address))" && words[3].contains(":") && words[5] == device
+    }
+}
+
 // A coloured dot that keeps its colour inside menus.
 func dotImage(_ color: NSColor) -> NSImage {
     let image = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { rect in

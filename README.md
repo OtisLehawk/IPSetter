@@ -31,6 +31,10 @@ The IP Scanner also needs [Nmap](https://nmap.org/download.html). The IP Setter 
 3. Check the subnet and gateway.
 4. Click **Apply**.
 
+The **Apply** button turns green and says **Applied** when the change was accepted.
+
+If another device on the network already has the address you typed, the app warns you before changing anything. It can only check this in advance when the new address is on the network you are already connected to. Otherwise, Windows or macOS checks after the change.
+
 **Current IP Address** updates every second, so you can see when the change takes effect. **Cancel** closes the app. DNS servers are not changed.
 
 ### Interfaces

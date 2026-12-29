@@ -19,6 +19,7 @@ namespace IPSetter
         public static readonly Color Blue = Color.FromArgb(62, 62, 255);
         public static readonly Color Red = Color.FromArgb(200, 40, 40);
         public static readonly Color Green = Color.FromArgb(98, 200, 100);
+        public static readonly Color DarkGreen = Color.FromArgb(40, 130, 50); // behind white text
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
@@ -236,7 +237,8 @@ namespace IPSetter
     // Replacement for MessageBox, which cannot be dark themed.
     public class DarkDialog : Form
     {
-        private DarkDialog(string title, string message, bool confirm)
+        // With a confirm text there is a Cancel button too; without one, only OK.
+        private DarkDialog(string title, string message, string confirm)
         {
             SuspendLayout();
             Theme.Apply(this);
@@ -255,11 +257,11 @@ namespace IPSetter
             table.Controls.Add(new Label { Text = message, AutoSize = true, MaximumSize = new Size(380, 0), MinimumSize = new Size(240, 0), Margin = new Padding(3, 3, 3, 14) });
 
             FlowLayoutPanel buttons = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Right };
-            Button ok = Theme.Button(confirm ? "Reset" : "OK", confirm ? Theme.Red : Theme.Blue);
+            Button ok = Theme.Button(confirm ?? "OK", confirm != null ? Theme.Red : Theme.Blue);
             ok.DialogResult = DialogResult.OK;
-            if (confirm)
+            if (confirm != null)
             {
-                // Cancel comes first so that it has focus and Enter does not reset by accident.
+                // Cancel comes first so that it has focus and Enter does not confirm by accident.
                 Button cancel = Theme.Button("Cancel", Theme.Control);
                 cancel.DialogResult = DialogResult.Cancel;
                 buttons.Controls.Add(cancel);
@@ -280,12 +282,17 @@ namespace IPSetter
 
         public static void Error(IWin32Window owner, string message)
         {
-            using (DarkDialog dialog = new DarkDialog("Error", message, false)) dialog.ShowDialog(owner);
+            using (DarkDialog dialog = new DarkDialog("Error", message, null)) dialog.ShowDialog(owner);
         }
 
         public static bool ConfirmReset(IWin32Window owner)
         {
-            using (DarkDialog dialog = new DarkDialog("Reset Counters", "Are you sure you want to reset the counters?", true))
+            return Confirm(owner, "Reset Counters", "Are you sure you want to reset the counters?", "Reset");
+        }
+
+        public static bool Confirm(IWin32Window owner, string title, string message, string confirm)
+        {
+            using (DarkDialog dialog = new DarkDialog(title, message, confirm))
                 return dialog.ShowDialog(owner) == DialogResult.OK;
         }
     }

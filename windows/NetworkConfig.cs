@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace IPSetter
 {
@@ -98,6 +101,57 @@ namespace IPSetter
 
             return string.Format("{0}.{1}.{2}.{3}/{4}",
                 ip[0] & mask[0], ip[1] & mask[1], ip[2] & mask[2], ip[3] & mask[3], prefix);
+        }
+
+        [DllImport("iphlpapi.dll")]
+        private static extern int SendARP(uint destination, uint source, byte[] mac, ref int length);
+
+        // Whether another device on this adapter's own network already has the address. ARP also finds
+        // devices that block ping. An address outside the current subnet cannot be checked beforehand.
+        public static bool IsInUse(string interfaceName, string ipAddress)
+        {
+            if (LocalAddresses().ContainsKey(ipAddress)) return false; // this PC itself
+            uint destination = ToNumber(IPAddress.Parse(ipAddress));
+            uint source = 0;
+            foreach (UnicastIPAddressInformation own in Addresses(interfaceName))
+            {
+                uint mask = own.IPv4Mask == null ? 0 : ToNumber(own.IPv4Mask);
+                if (mask != 0 && ((ToNumber(own.Address) ^ destination) & mask) == 0) source = ToNumber(own.Address);
+            }
+            if (source == 0) return false;
+
+            // A device answers within milliseconds; Windows takes about three seconds to give up.
+            bool answered = false;
+            Thread worker = new Thread(delegate()
+            {
+                byte[] mac = new byte[6];
+                int length = mac.Length;
+                answered = SendARP(destination, source, mac, ref length) == 0 && length > 0;
+            });
+            worker.IsBackground = true;
+            worker.Start();
+            return worker.Join(1000) && answered;
+        }
+
+        // Whether Windows refused the address after it was set, because another device has it.
+        public static bool IsDuplicate(string interfaceName, string ipAddress)
+        {
+            return Addresses(interfaceName).Any(a => a.Address.ToString() == ipAddress
+                && a.DuplicateAddressDetectionState == DuplicateAddressDetectionState.Duplicate);
+        }
+
+        private static IEnumerable<UnicastIPAddressInformation> Addresses(string interfaceName)
+        {
+            NetworkInterface nic = NetworkInterface.GetAllNetworkInterfaces()
+                .FirstOrDefault(n => n.Name == interfaceName && n.OperationalStatus == OperationalStatus.Up);
+            if (nic == null) return new UnicastIPAddressInformation[0];
+            return nic.GetIPProperties().UnicastAddresses.Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
+        }
+
+        // In the byte order SendARP wants.
+        private static uint ToNumber(IPAddress address)
+        {
+            return BitConverter.ToUInt32(address.GetAddressBytes(), 0);
         }
 
         // Exactly four dot-separated numbers, each 0-255.
